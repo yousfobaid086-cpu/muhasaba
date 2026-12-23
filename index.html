@@ -116,6 +116,35 @@ textarea.hinp{display:block;width:100%;box-sizing:border-box;resize:none;overflo
 .hrow.hl{align-items:flex-start}
 .hrow.hl .hh{padding-top:0}
 .hrow.hl .hh{padding-top:9px}
+.hfw{margin-top:12px;border-top:1px solid rgba(255,255,255,.07);padding-top:10px}
+.hfh{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.hfh b{font-size:12.5px;color:var(--ink)}
+.hfr{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.hfl{font-size:11.5px;color:var(--ink3)}
+.hfin{width:58px;padding:7px 8px;border-radius:9px;font-size:12.5px;color:var(--ink);background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08);font-family:inherit;text-align:center}
+.hfin:focus{outline:0;border-color:rgba(201,161,92,.45)}
+.hft{margin-right:auto;display:flex;gap:5px}
+.hft button{padding:6px 9px;border-radius:8px;font-size:11px;color:var(--ink3);background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);font-family:inherit}
+.hft button.on{color:var(--brass2);background:rgba(201,161,92,.14);border-color:rgba(201,161,92,.3)}
+.hfp{height:6px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden;margin-bottom:9px}
+.hfp i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,rgba(201,161,92,.55),var(--brass2));transition:width .25s}
+.hfc{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:7px}
+.hfcir{position:relative;aspect-ratio:1;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-family:inherit;color:var(--ink2);background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);font-size:13px;font-variant-numeric:tabular-nums;user-select:none;-webkit-user-select:none}
+.hfcir small{font-size:9.5px;color:var(--ink3)}
+.hfcir.part{border-color:rgba(201,161,92,.45);color:var(--brass2)}
+.hfcir.done{background:rgba(201,161,92,.18);border-color:rgba(201,161,92,.6);color:var(--brass2)}
+.hfcir.done small{color:var(--brass2)}
+.hfcir.lock{opacity:.35;border-style:dashed}
+.hfrev{margin-top:10px;padding:9px 10px;border-radius:11px;background:rgba(201,161,92,.08);border:1px solid rgba(201,161,92,.28)}
+.hfrt{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px}
+.hfrt b{font-size:12px;color:var(--brass2)}
+.hfrt span{font-size:11px;color:var(--ink3)}
+.hfrb{display:flex;gap:7px;align-items:center}
+.hfrmain{flex:1;padding:9px 10px;border-radius:9px;font-size:12px;color:var(--brass2);background:rgba(201,161,92,.16);border:1px solid rgba(201,161,92,.35);font-family:inherit}
+.hfrmain:active{background:rgba(201,161,92,.28)}
+.hfskip{padding:9px 11px;border-radius:9px;font-size:11.5px;color:var(--ink3);background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);font-family:inherit}
+.hflockhint{font-size:10.5px;color:var(--ink3);margin:0 0 7px}
+.hfn{font-size:10px;color:var(--ink3);margin-top:7px;line-height:1.6}
 .pl3{margin-top:6px}
 .knote{width:100%;box-sizing:border-box;padding:7px 10px;border-radius:9px;font-size:11.5px;color:var(--ink);background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);font-family:inherit;text-align:right}
 .knote::placeholder{color:var(--ink3)}
@@ -965,6 +994,21 @@ body{max-width:100%;overflow-x:clip}
         <div class="nl">البقرة<small>الورد كامل</small></div>
         <div class="nin"><button class="chip" data-toggle="q.baq" style="min-width:74px">خلصتها</button></div>
       </div>
+      <div class="hfw">
+        <div class="hfh"><b>حفظ صفحة النهاردة</b><span class="hint" id="hfHint">لسه</span></div>
+        <div class="hfr">
+          <span class="hfl">عدد الآيات</span>
+          <input id="hfN" class="hfin" type="number" inputmode="numeric" min="1" max="40" step="1" value="8" aria-label="عدد آيات الصفحة">
+          <span class="hft" id="hfT">
+            <button type="button" data-hft="3">٣ مرات</button>
+            <button type="button" data-hft="5">٥ مرات</button>
+          </span>
+        </div>
+        <div class="hfp"><i id="hfBar"></i></div>
+        <div class="hfc" id="hfCircles"></div>
+        <div class="hfrev" id="hfRev" hidden></div>
+        <div class="hfn">دوس على دايرة الآية كل مرة تخلصها. دوس مطوّل عليها لو عايز تصفّرها.</div>
+      </div>
     </div>
 
     <div class="card">
@@ -1315,6 +1359,19 @@ body{max-width:100%;overflow-x:clip}
       if (d.hl && typeof d.hl === 'object') { out.hl = {}; Object.keys(d.hl).forEach(function (k) { var t = String(d.hl[k] == null ? '' : d.hl[k]).slice(0, 400); if (t) out.hl[k] = t; }); }
       if (d.hN != null && +d.hN > 16) out.hN = Math.min(24, Math.round(+d.hN));
       if (d.hist) out.hist = 1;
+      if (d.hf && typeof d.hf === 'object') {
+        var hfN2 = Math.max(0, Math.min(40, Math.round(+d.hf.n || 0)));
+        var hfT2 = +d.hf.t === 5 ? 5 : 3;
+        var hfC2 = {};
+        if (d.hf.c && typeof d.hf.c === 'object') Object.keys(d.hf.c).forEach(function (k) {
+          var i2 = +k, v2 = +d.hf.c[k];
+          if (i2 >= 1 && i2 <= hfN2 && v2 > 0) hfC2[i2] = Math.min(hfT2, Math.round(v2));
+        });
+        var hfRv2 = {}, hfSk2 = {};
+        if (d.hf.rv && typeof d.hf.rv === 'object') Object.keys(d.hf.rv).forEach(function (k) { var i3 = +k, v3 = +d.hf.rv[k]; if (i3 >= 1 && i3 <= hfN2 && v3 > 0) hfRv2[i3] = Math.min(hfT2, Math.round(v3)); });
+        if (d.hf.sk && typeof d.hf.sk === 'object') Object.keys(d.hf.sk).forEach(function (k) { var i4 = +k; if (i4 >= 1 && i4 < hfN2 && d.hf.sk[k]) hfSk2[i4] = 1; });
+        out.hf = { n: hfN2, t: hfT2, c: hfC2, rv: hfRv2, sk: hfSk2 };
+      }
       if (d.tr && d.tr.src === 'chat') out.tr.src = 'chat';
       if (Array.isArray(d.fx)) out.fx = d.fx.filter(function (x) { return x && typeof x.t === 'string' && x.t.trim(); }).slice(0, 40).map(function (x) { return { m: Math.max(0, Math.min(4, +x.m || 0)), t: String(x.t).slice(0, 240) }; });
       if (d.st && Array.isArray(d.st.undo)) {
@@ -1469,6 +1526,79 @@ body{max-width:100%;overflow-x:clip}
     }).join('');
   }
 
+  /* ---------- one page, ayah by ayah ---------- */
+  function hfData(d) {
+    if (!d.hf || typeof d.hf !== 'object') d.hf = { n: 0, t: 0, c: {} };
+    if (!d.hf.c || typeof d.hf.c !== 'object') d.hf.c = {};
+    return d.hf;
+  }
+  function hfTarget(d) {
+    var h = hfData(d), t = +h.t || +db.settings.hfT || 3;
+    return (t === 5) ? 5 : 3;
+  }
+  function hfCount(d) {
+    var h = hfData(d), n = Math.max(0, Math.min(40, Math.round(+h.n || 0)));
+    var t = hfTarget(d), done = 0;
+    for (var i = 1; i <= n; i++) if ((+h.c[i] || 0) >= t) done++;
+    return { n: n, done: done, t: t };
+  }
+  function hfAllDone(d) { var c = hfCount(d); return c.n > 0 && c.done >= c.n; }
+  function hfRevOf(d, i) { var h = hfData(d); if (!h.rv || typeof h.rv !== 'object') h.rv = {}; return +h.rv[i] || 0; }
+  function hfSkipped(d, i) { var h = hfData(d); if (!h.sk || typeof h.sk !== 'object') h.sk = {}; return !!h.sk[i]; }
+  function hfGate(d) {
+    var h = hfData(d), c = hfCount(d);
+    for (var i = 1; i < c.n; i++) {
+      var v = +h.c[i] || 0;
+      if (v < c.t) return 0;
+      if (hfSkipped(d, i)) continue;
+      if (hfRevOf(d, i) >= c.t) continue;
+      return i;
+    }
+    return 0;
+  }
+  function hfTickPage(d) {
+    if (!hfAllDone(d)) return false;
+    if (d.q.mem == null || +d.q.mem === 0) { d.q.mem = 1; return true; }
+    return false;
+  }
+  function renderHf(d) {
+    var box = document.getElementById('hfCircles');
+    var inp = document.getElementById('hfN');
+    var hint = document.getElementById('hfHint');
+    var bar = document.getElementById('hfBar');
+    var tbox = document.getElementById('hfT');
+    if (!box || !inp) return;
+    var h = hfData(d), c = hfCount(d);
+    if (document.activeElement !== inp) inp.value = c.n || (db.settings.hfN || 8);
+    if (tbox) [].forEach.call(tbox.querySelectorAll('button'), function (b) {
+      b.classList.toggle('on', +b.getAttribute('data-hft') === c.t);
+    });
+    if (bar) bar.style.width = c.n ? Math.round((c.done / c.n) * 100) + '%' : '0%';
+    if (hint) hint.textContent = c.n ? (c.done + ' من ' + c.n + ' آيات') : 'حدد عدد الآيات';
+    if (!c.n) { box.innerHTML = '<div class="hfn">اكتب عدد آيات الصفحة فوق، وهتلاقي دايرة لكل آية.</div>'; return; }
+    var gate = hfGate(d);
+    var out = '';
+    for (var i = 1; i <= c.n; i++) {
+      var v = +h.c[i] || 0;
+      var cls = v >= c.t ? ' done' : (v > 0 ? ' part' : '');
+      if (gate && i > gate) cls += ' lock';
+      out += '<button type="button" class="hfcir' + cls + '" data-hfc="' + i + '"' + (gate && i > gate ? ' disabled' : '') + ' aria-label="آية ' + i + ' — ' + v + ' من ' + c.t + '">' +
+        '<span>' + i + '</span><small>' + v + '/' + c.t + '</small></button>';
+    }
+    box.innerHTML = out;
+    var rev = document.getElementById('hfRev');
+    if (rev) {
+      if (gate) {
+        var rc = Math.min(c.t, hfRevOf(d, gate));
+        rev.innerHTML = '<div class="hfrt"><b>راجع من ١ لـ ' + gate + '</b><span>' + rc + ' من ' + c.t + ' مراجعة</span></div>' +
+          '<div class="hflockhint">آية ' + (gate + 1) + ' مقفولة لحد ما تخلص المراجعة دي.</div>' +
+          '<div class="hfrb"><button type="button" class="hfrmain" data-hfrv="' + gate + '">مراجعة (' + rc + '/' + c.t + ')</button>' +
+          '<button type="button" class="hfskip" data-hfskip="' + gate + '">تخطي</button></div>';
+        rev.hidden = false;
+      } else { rev.hidden = true; rev.innerHTML = ''; }
+    }
+  }
+
   /* ---------- khushu notes ---------- */
   function knNorm(s) { return String(s || '').replace(/[\u064B-\u0652]/g, '').replace(/\s+/g, ' ').trim(); }
   function knCollect() {
@@ -1552,6 +1682,7 @@ body{max-width:100%;overflow-x:clip}
       if (document.activeElement !== el) el.value = (o && o.n) || '';
     });
     renderKn(d);
+    renderHf(d);
     document.querySelectorAll('[data-out]').forEach(function (el) {
       var v = get(el.getAttribute('data-out'), d);
       el.textContent = v == null ? '—' : v + '%';
@@ -1863,7 +1994,10 @@ body{max-width:100%;overflow-x:clip}
     } else if (key === 'sadaqa') {
       L.push('ورد الصدقة: ' + (d.sadaqa.d ? '✓' : '—') + (d.sadaqa.amt ? ' · ' + nf(+d.sadaqa.amt) + ' جنيه' : ''));
     } else if (key === 'quran') {
-      L.push('القرآن: حفظ ' + (d.q.mem == null ? '—' : d.q.mem) + ' · مراجعة ' + (d.q.rev == null ? '—' : d.q.rev) + ' · البقرة ' + (d.q.baq ? '✓' : '—'));
+      var hfRep = hfCount(d);
+    var memRep = (d.q.mem == null ? '—' : d.q.mem);
+    if (hfRep.n) memRep = (hfRep.done >= hfRep.n ? 'صفحة — ' + hfRep.done + ' من ' + hfRep.n + ' آيات ✓' : (hfRep.done + ' من ' + hfRep.n + ' آيات'));
+    L.push('القرآن: حفظ ' + memRep + ' · مراجعة ' + (d.q.rev == null ? '—' : d.q.rev) + ' · البقرة ' + (d.q.baq ? '✓' : '—'));
     } else if (key === 'hifz') {
       var hz = db.hifz || [];
       if (!hz.length) L.push('المراجعة: —');
@@ -2767,7 +2901,10 @@ body{max-width:100%;overflow-x:clip}
     L.push('الضحى: ' + (d.du && d.du.r != null ? d.du.r + ' ركعات' : '—') + (d.du && d.du.d ? ' ✓' : ''));
     L.push('الصلاة على النبي: ' + (d.sal == null ? '—' : nf(+d.sal) + '/' + nf(st.salTarget)));
     L.push('الاستغفار: ' + (d.ist == null ? '—' : nf(+d.ist) + '/' + nf(st.istTarget)));
-    L.push('القرآن: حفظ ' + (d.q.mem == null ? '—' : d.q.mem) + ' · مراجعة ' + (d.q.rev == null ? '—' : d.q.rev) + ' · البقرة ' + (d.q.baq ? '✓' : '—'));
+    var hfRep = hfCount(d);
+    var memRep = (d.q.mem == null ? '—' : d.q.mem);
+    if (hfRep.n) memRep = (hfRep.done >= hfRep.n ? 'صفحة — ' + hfRep.done + ' من ' + hfRep.n + ' آيات ✓' : (hfRep.done + ' من ' + hfRep.n + ' آيات'));
+    L.push('القرآن: حفظ ' + memRep + ' · مراجعة ' + (d.q.rev == null ? '—' : d.q.rev) + ' · البقرة ' + (d.q.baq ? '✓' : '—'));
     var hzD = hifzDue().length;
     if (hzD) L.push('المراجعة: ' + hzD + ' صفحة مستحقة النهاردة');
     var hv = HABITS.map(function (hh) { return habitStrength(hh); }).filter(function (v) { return v != null; });
@@ -3230,6 +3367,43 @@ body{max-width:100%;overflow-x:clip}
       d4.exc = (d4.exc === ev || !ev) ? '' : ev;
       buzz(); save(); sync(); return;
     }
+    var hfc = e.target.closest ? e.target.closest('[data-hfc]') : null;
+    if (hfc) {
+      if (hfc._long) { hfc._long = false; return; }
+      var dHf = day(), hh = hfData(dHf), idx = +hfc.getAttribute('data-hfc'), tg = hfTarget(dHf);
+      var gt = hfGate(dHf);
+      if (gt && idx > gt) return;
+      var cur = +hh.c[idx] || 0;
+      if (cur >= tg) return;
+      hh.c[idx] = cur + 1;
+      buzz(); save();
+      hfTickPage(dHf);
+      save(); sync();
+      return;
+    }
+    var hfrv = e.target.closest ? e.target.closest('[data-hfrv]') : null;
+    if (hfrv) {
+      var dRv = day(), iRv = +hfrv.getAttribute('data-hfrv'), tRv = hfTarget(dRv);
+      var hRv = hfData(dRv);
+      if (!hRv.rv || typeof hRv.rv !== 'object') hRv.rv = {};
+      var curRv = +hRv.rv[iRv] || 0;
+      if (curRv < tRv) hRv.rv[iRv] = curRv + 1;
+      buzz(); save(); sync(); return;
+    }
+    var hfsk = e.target.closest ? e.target.closest('[data-hfskip]') : null;
+    if (hfsk) {
+      var dSk = day(), iSk = +hfsk.getAttribute('data-hfskip'), hSk = hfData(dSk);
+      if (!hSk.sk || typeof hSk.sk !== 'object') hSk.sk = {};
+      hSk.sk[iSk] = 1;
+      buzz(); save(); sync(); return;
+    }
+    var hft = e.target.closest ? e.target.closest('[data-hft]') : null;
+    if (hft) {
+      var dT = day(), hT = hfData(dT);
+      hT.t = +hft.getAttribute('data-hft') === 5 ? 5 : 3;
+      db.settings.hfT = hT.t;
+      buzz(); save(); sync(); return;
+    }
     if (e.target.closest && e.target.closest('#knToggle')) {
       var kb = document.getElementById('knBox');
       if (kb) { kb.hidden = !kb.hidden; if (!kb.hidden) renderKn(day()); }
@@ -3424,6 +3598,13 @@ body{max-width:100%;overflow-x:clip}
         save();
       }
       return;
+    }
+    if (el.id === 'hfN') {
+      var dN = day(), hN2 = hfData(dN);
+      var nv = Math.max(0, Math.min(40, Math.round(+el.value || 0)));
+      hN2.n = nv;
+      if (nv) db.settings.hfN = nv;
+      save(); renderHf(dN); return;
     }
     if (el.hasAttribute && el.hasAttribute('data-knote')) {
       var kp = el.getAttribute('data-knote'), dk = day();
@@ -4085,6 +4266,27 @@ body{max-width:100%;overflow-x:clip}
       } else { downloadCard(); }
     } catch (err) { downloadCard(); }
   }
+
+  /* long press on an ayah circle resets it */
+  (function () {
+    var tmr = null;
+    function start(ev) {
+      var el = ev.target && ev.target.closest ? ev.target.closest('[data-hfc]') : null;
+      if (!el) return;
+      clearTimeout(tmr);
+      tmr = setTimeout(function () {
+        var d = day(), h = hfData(d), i = +el.getAttribute('data-hfc');
+        el._long = true;
+        h.c[i] = 0;
+        buzz(); save(); sync();
+      }, 600);
+    }
+    function end() { clearTimeout(tmr); }
+    document.addEventListener('pointerdown', start, true);
+    document.addEventListener('pointerup', end, true);
+    document.addEventListener('pointercancel', end, true);
+    document.addEventListener('pointerleave', end, true);
+  })();
 
   /* ---------- go ---------- */
   S.date = todayKey();

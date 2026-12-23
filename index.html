@@ -124,6 +124,7 @@ textarea.hinp{display:block;width:100%;box-sizing:border-box;resize:none;overflo
 .hfin{width:58px;padding:7px 8px;border-radius:9px;font-size:12.5px;color:var(--ink);background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08);font-family:inherit;text-align:center}
 .hfin:focus{outline:0;border-color:rgba(201,161,92,.45)}
 .hft{margin-right:auto;display:flex;gap:5px}
+.hft button{min-width:34px}
 .hft button{padding:6px 9px;border-radius:8px;font-size:11px;color:var(--ink3);background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);font-family:inherit}
 .hft button.on{color:var(--brass2);background:rgba(201,161,92,.14);border-color:rgba(201,161,92,.3)}
 .hfp{height:6px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden;margin-bottom:9px}
@@ -999,9 +1000,22 @@ body{max-width:100%;overflow-x:clip}
         <div class="hfr">
           <span class="hfl">عدد الآيات</span>
           <input id="hfN" class="hfin" type="number" inputmode="numeric" min="1" max="40" step="1" value="8" aria-label="عدد آيات الصفحة">
+        </div>
+        <div class="hfr">
+          <span class="hfl">عدد قراءات الآية</span>
           <span class="hft" id="hfT">
-            <button type="button" data-hft="3">٣ مرات</button>
-            <button type="button" data-hft="5">٥ مرات</button>
+            <button type="button" data-hft="3">٣</button>
+            <button type="button" data-hft="5">٥</button>
+            <button type="button" data-hft="7">٧</button>
+          </span>
+        </div>
+        <div class="hfr">
+          <span class="hfl">عدد المراجعة</span>
+          <span class="hft" id="hfR">
+            <button type="button" data-hfr="1">١</button>
+            <button type="button" data-hfr="2">٢</button>
+            <button type="button" data-hfr="3">٣</button>
+            <button type="button" data-hfr="5">٥</button>
           </span>
         </div>
         <div class="hfp"><i id="hfBar"></i></div>
@@ -1361,16 +1375,17 @@ body{max-width:100%;overflow-x:clip}
       if (d.hist) out.hist = 1;
       if (d.hf && typeof d.hf === 'object') {
         var hfN2 = Math.max(0, Math.min(40, Math.round(+d.hf.n || 0)));
-        var hfT2 = +d.hf.t === 5 ? 5 : 3;
+        var hfT2 = (+d.hf.t === 7) ? 7 : ((+d.hf.t === 5) ? 5 : 3);
+        var hfR2 = ([1, 2, 3, 5].indexOf(+d.hf.tr) >= 0) ? +d.hf.tr : 3;
         var hfC2 = {};
         if (d.hf.c && typeof d.hf.c === 'object') Object.keys(d.hf.c).forEach(function (k) {
           var i2 = +k, v2 = +d.hf.c[k];
           if (i2 >= 1 && i2 <= hfN2 && v2 > 0) hfC2[i2] = Math.min(hfT2, Math.round(v2));
         });
         var hfRv2 = {}, hfSk2 = {};
-        if (d.hf.rv && typeof d.hf.rv === 'object') Object.keys(d.hf.rv).forEach(function (k) { var i3 = +k, v3 = +d.hf.rv[k]; if (i3 >= 1 && i3 <= hfN2 && v3 > 0) hfRv2[i3] = Math.min(hfT2, Math.round(v3)); });
+        if (d.hf.rv && typeof d.hf.rv === 'object') Object.keys(d.hf.rv).forEach(function (k) { var i3 = +k, v3 = +d.hf.rv[k]; if (i3 >= 1 && i3 <= hfN2 && v3 > 0) hfRv2[i3] = Math.min(hfR2, Math.round(v3)); });
         if (d.hf.sk && typeof d.hf.sk === 'object') Object.keys(d.hf.sk).forEach(function (k) { var i4 = +k; if (i4 >= 1 && i4 < hfN2 && d.hf.sk[k]) hfSk2[i4] = 1; });
-        out.hf = { n: hfN2, t: hfT2, c: hfC2, rv: hfRv2, sk: hfSk2 };
+        out.hf = { n: hfN2, t: hfT2, tr: hfR2, c: hfC2, rv: hfRv2, sk: hfSk2 };
       }
       if (d.tr && d.tr.src === 'chat') out.tr.src = 'chat';
       if (Array.isArray(d.fx)) out.fx = d.fx.filter(function (x) { return x && typeof x.t === 'string' && x.t.trim(); }).slice(0, 40).map(function (x) { return { m: Math.max(0, Math.min(4, +x.m || 0)), t: String(x.t).slice(0, 240) }; });
@@ -1528,13 +1543,18 @@ body{max-width:100%;overflow-x:clip}
 
   /* ---------- one page, ayah by ayah ---------- */
   function hfData(d) {
-    if (!d.hf || typeof d.hf !== 'object') d.hf = { n: 0, t: 0, c: {} };
+    if (!d.hf || typeof d.hf !== 'object') d.hf = { n: 0, t: 0, tr: 0, c: {} };
     if (!d.hf.c || typeof d.hf.c !== 'object') d.hf.c = {};
     return d.hf;
   }
   function hfTarget(d) {
     var h = hfData(d), t = +h.t || +db.settings.hfT || 3;
-    return (t === 5) ? 5 : 3;
+    return (t === 7) ? 7 : ((t === 5) ? 5 : 3);
+  }
+  function hfRevTarget(d) {
+    var h = hfData(d), r = +h.tr || +db.settings.hfR || 3;
+    if (r === 1 || r === 2 || r === 3 || r === 5) return r;
+    return 3;
   }
   function hfCount(d) {
     var h = hfData(d), n = Math.max(0, Math.min(40, Math.round(+h.n || 0)));
@@ -1551,7 +1571,7 @@ body{max-width:100%;overflow-x:clip}
       var v = +h.c[i] || 0;
       if (v < c.t) return 0;
       if (hfSkipped(d, i)) continue;
-      if (hfRevOf(d, i) >= c.t) continue;
+      if (hfRevOf(d, i) >= hfRevTarget(d)) continue;
       return i;
     }
     return 0;
@@ -1573,6 +1593,10 @@ body{max-width:100%;overflow-x:clip}
     if (tbox) [].forEach.call(tbox.querySelectorAll('button'), function (b) {
       b.classList.toggle('on', +b.getAttribute('data-hft') === c.t);
     });
+    var rbox = document.getElementById('hfR');
+    if (rbox) [].forEach.call(rbox.querySelectorAll('button'), function (b) {
+      b.classList.toggle('on', +b.getAttribute('data-hfr') === hfRevTarget(d));
+    });
     if (bar) bar.style.width = c.n ? Math.round((c.done / c.n) * 100) + '%' : '0%';
     if (hint) hint.textContent = c.n ? (c.done + ' من ' + c.n + ' آيات') : 'حدد عدد الآيات';
     if (!c.n) { box.innerHTML = '<div class="hfn">اكتب عدد آيات الصفحة فوق، وهتلاقي دايرة لكل آية.</div>'; return; }
@@ -1589,10 +1613,10 @@ body{max-width:100%;overflow-x:clip}
     var rev = document.getElementById('hfRev');
     if (rev) {
       if (gate) {
-        var rc = Math.min(c.t, hfRevOf(d, gate));
-        rev.innerHTML = '<div class="hfrt"><b>راجع من ١ لـ ' + gate + '</b><span>' + rc + ' من ' + c.t + ' مراجعة</span></div>' +
+        var rt = hfRevTarget(d), rc = Math.min(rt, hfRevOf(d, gate));
+        rev.innerHTML = '<div class="hfrt"><b>راجع من ١ لـ ' + gate + '</b><span>' + rc + ' من ' + rt + ' مراجعة</span></div>' +
           '<div class="hflockhint">آية ' + (gate + 1) + ' مقفولة لحد ما تخلص المراجعة دي.</div>' +
-          '<div class="hfrb"><button type="button" class="hfrmain" data-hfrv="' + gate + '">مراجعة (' + rc + '/' + c.t + ')</button>' +
+          '<div class="hfrb"><button type="button" class="hfrmain" data-hfrv="' + gate + '">مراجعة (' + rc + '/' + rt + ')</button>' +
           '<button type="button" class="hfskip" data-hfskip="' + gate + '">تخطي</button></div>';
         rev.hidden = false;
       } else { rev.hidden = true; rev.innerHTML = ''; }
@@ -3383,7 +3407,7 @@ body{max-width:100%;overflow-x:clip}
     }
     var hfrv = e.target.closest ? e.target.closest('[data-hfrv]') : null;
     if (hfrv) {
-      var dRv = day(), iRv = +hfrv.getAttribute('data-hfrv'), tRv = hfTarget(dRv);
+      var dRv = day(), iRv = +hfrv.getAttribute('data-hfrv'), tRv = hfRevTarget(dRv);
       var hRv = hfData(dRv);
       if (!hRv.rv || typeof hRv.rv !== 'object') hRv.rv = {};
       var curRv = +hRv.rv[iRv] || 0;
@@ -3399,9 +3423,16 @@ body{max-width:100%;overflow-x:clip}
     }
     var hft = e.target.closest ? e.target.closest('[data-hft]') : null;
     if (hft) {
-      var dT = day(), hT = hfData(dT);
-      hT.t = +hft.getAttribute('data-hft') === 5 ? 5 : 3;
+      var dT = day(), hT = hfData(dT), vT = +hft.getAttribute('data-hft');
+      hT.t = (vT === 7) ? 7 : ((vT === 5) ? 5 : 3);
       db.settings.hfT = hT.t;
+      buzz(); save(); sync(); return;
+    }
+    var hfr = e.target.closest ? e.target.closest('[data-hfr]') : null;
+    if (hfr) {
+      var dR2 = day(), hR2 = hfData(dR2), vR = +hfr.getAttribute('data-hfr');
+      hR2.tr = ([1, 2, 3, 5].indexOf(vR) >= 0) ? vR : 3;
+      db.settings.hfR = hR2.tr;
       buzz(); save(); sync(); return;
     }
     if (e.target.closest && e.target.closest('#knToggle')) {

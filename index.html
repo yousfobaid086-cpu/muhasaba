@@ -965,6 +965,18 @@ body{background:radial-gradient(120% 55% at 50% -12%,#FFFEF9 0%,#FDF8EC 42%,#FAF
 .mprchip.done{background:rgba(62,123,88,.14);border-color:rgba(62,123,88,.35);color:var(--ok)}
 .mprchip:active{transform:scale(.98)}
 .mprevnote{padding:0 13px 12px;margin:0;font-size:11.5px;color:var(--ink3);line-height:1.6}
+
+.shwrap{position:fixed;inset:0;z-index:63;display:flex;align-items:flex-end;justify-content:center;background:rgba(31,27,20,.42);padding:0 0 env(safe-area-inset-bottom)}
+.shwrap[hidden]{display:none}
+.shbox{width:100%;max-width:520px;max-height:92vh;overflow-y:auto;background:var(--bg2);border-radius:20px 20px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.18)}
+.shhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.shhead b{font-size:14px;color:var(--ink)}
+.shhead button{padding:8px 14px;border-radius:11px;border:1px solid var(--line);background:var(--surface2);font:inherit;font-size:12px;font-weight:600;color:var(--ink2)}
+.sharea{width:100%;min-height:120px;max-height:34vh;padding:11px;border-radius:13px;border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-size:12.5px;line-height:1.7;resize:vertical}
+.shbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.shbtns button{flex:1;min-width:104px;padding:11px;border-radius:12px;border:1px solid rgba(201,161,92,.42);background:rgba(201,161,92,.16);color:var(--gold);font:inherit;font-size:12.5px;font-weight:700}
+.shbtns button.ghost{background:var(--surface2);border-color:var(--line);color:var(--ink2);font-weight:600}
+.shnote{margin-top:9px;font-size:11.5px;line-height:1.6;color:var(--ink3);min-height:16px}
 </style>
 </head>
 <body>
@@ -1027,6 +1039,19 @@ body{background:radial-gradient(120% 55% at 50% -12%,#FFFEF9 0%,#FDF8EC 42%,#FAF
       </div>
       <p class="mpnote" style="padding:0 13px 12px;margin:0">الصفحات دي بتتسجل من غير تاريخ («قبل التطبيق»)، ومش بتتحسب حفظ النهاردة ولا بتفتح المراجعة.</p>
     </div>
+  </div>
+</div>
+
+<div class="shwrap" id="shWrap" hidden>
+  <div class="shbox">
+    <div class="shhead"><b id="shTitle">ملخص اليوم</b><button id="shClose" type="button">اقفل</button></div>
+    <textarea class="sharea" id="shText" readonly aria-label="الملخص"></textarea>
+    <div class="shbtns">
+      <button id="shCopy" type="button">انسخ الملخص</button>
+      <button id="shDl" type="button" class="ghost">نزّل الملخص</button>
+      <button id="shRetry" type="button">جرّب الشير</button>
+    </div>
+    <div class="shnote" id="shNote"></div>
   </div>
 </div>
 <div class="mpflash" id="memFlash"></div>
@@ -2459,6 +2484,8 @@ var MEM_S={"1":"ٱلفاتحة","2":"البقرة","3":"آل عمران","4":"
     renderGarden();
     renderExc(d);
 
+    vPrefetch(S.date);
+
     var pts = prayerTimesFor(parseDate(S.date));
     document.querySelectorAll('[data-ptime]').forEach(function (el) {
       el.textContent = minToClock(pts[el.getAttribute('data-ptime')]);
@@ -3714,42 +3741,97 @@ var MEM_S={"1":"ٱلفاتحة","2":"البقرة","3":"آل عمران","4":"
     else if (t.indexOf('mpeg') >= 0) ext = 'mp3';
     return 'حياتي ' + S.date + ' - ساعة ' + pad(rec.hour) + '.' + ext;
   }
-  function shareSummary() {
-    var text = buildSummary(), title = 'حياتي — ' + fmtDate.format(parseDate(S.date));
-    var hint = document.getElementById('shareHint');
-    var plain = function (note) {
-      if (navigator.share) {
-        navigator.share({ title: title, text: text }).then(function () {
-          if (hint) hint.textContent = note || 'اتفتح شير الموبايل — اختار تليجرام.';
-        }).catch(function (err) {
-          if (err && err.name === 'AbortError') return;
-          copyText(text);
-        });
-      } else {
-        copyText(text);
-      }
-    };
-    var p = (typeof vDay === 'function') ? vDay(S.date) : Promise.reject();
-    p.then(function (clips) {
+  var VCL = { d: '', at: 0, files: [] };
+  function vPrefetch(date) {
+    if (VCL.d === date && (Date.now() - VCL.at) < 20000) return;
+    VCL.d = date; VCL.at = Date.now();
+    if (typeof vDay !== 'function') return;
+    vDay(date).then(function (clips) {
       var list = Object.keys(clips || {}).map(function (k) { return clips[k]; })
         .filter(function (c) { return c && c.blob; })
         .sort(function (a, b) { return (+a.hour) - (+b.hour); });
       var files = list.map(function (c) {
         try { return new File([c.blob], clipFileName(c), { type: c.blob.type || 'audio/webm' }); } catch (e) { return null; }
       }).filter(Boolean);
-      var canFiles = false;
-      try { canFiles = files.length > 0 && !!navigator.canShare && navigator.canShare({ files: files }); } catch (e) { canFiles = false; }
-      if (canFiles && navigator.share) {
-        navigator.share({ title: title, text: text, files: files }).then(function () {
-          if (hint) hint.textContent = 'اتفتح شير الموبايل — الملخص ومعاه ' + files.length + ' تسجيل.';
+      VCL = { d: date, at: Date.now(), files: files };
+    }).catch(function () { VCL = { d: date, at: Date.now(), files: [] }; });
+  }
+  function shareFilesNow(date) {
+    if (VCL.d !== date || !VCL.files || !VCL.files.length) return [];
+    return VCL.files;
+  }
+  function openSharePanel(text, title, note) {
+    var wrap = document.getElementById('shWrap');
+    if (!wrap) { copyText(text); return; }
+    document.getElementById('shTitle').textContent = title || 'ملخص اليوم';
+    document.getElementById('shText').value = text;
+    document.getElementById('shNote').textContent = note || '';
+    wrap.hidden = false;
+    document.body.style.overflow = 'hidden';
+    var n = shareFilesNow(S.date).length;
+    document.getElementById('shNote').textContent = (note || '') + (n ? (' في ' + n + ' تسجيل صوتي جاهزين للتنزيل.') : '');
+  }
+  function closeSharePanel() {
+    var wrap = document.getElementById('shWrap');
+    if (!wrap) return;
+    wrap.hidden = true;
+    document.body.style.overflow = '';
+  }
+  function tryShareNow() {
+    var text = buildSummary(), title = 'حياتي — ' + fmtDate.format(parseDate(S.date));
+    var hint = document.getElementById('shareHint');
+    var files = shareFilesNow(S.date);
+    var canFiles = false;
+    try { canFiles = files.length > 0 && !!navigator.canShare && navigator.canShare({ files: files }); } catch (e) { canFiles = false; }
+    if (!navigator.share) { openSharePanel(text, title, 'المتصفح ده مش فيه شير — انسخ الملخص من هنا.'); return false; }
+    var payload = { title: title, text: text };
+    if (canFiles) payload.files = files;
+    var p;
+    try { p = navigator.share(payload); } catch (e) { p = Promise.reject(e); }
+    if (p && p.then) {
+      p.then(function () {
+        if (hint) hint.textContent = canFiles ? ('اتفتح شير الموبايل — الملخص ومعاه ' + files.length + ' تسجيل.') : 'اتفتح شير الموبايل — اختار تليجرام.';
+      }).catch(function (err) {
+        if (err && err.name === 'AbortError') return;
+        openSharePanel(text, title, 'الشير مش راضي يفتح هنا — انسخ الملخص أو نزّله.');
+      });
+    }
+    return true;
+  }
+  function shareSummary() {
+    vPrefetch(S.date);
+    var text = buildSummary(), title = 'حياتي — ' + fmtDate.format(parseDate(S.date));
+    var files = shareFilesNow(S.date);
+    var canFiles = false;
+    try { canFiles = files.length > 0 && !!navigator.canShare && navigator.canShare({ files: files }); } catch (e) { canFiles = false; }
+    var hint = document.getElementById('shareHint');
+    if (navigator.share) {
+      var payload = { title: title, text: text };
+      if (canFiles) payload.files = files;
+      var p;
+      try { p = navigator.share(payload); } catch (e) { p = Promise.reject(e); }
+      if (p && p.then) {
+        p.then(function () {
+          if (hint) hint.textContent = canFiles ? ('اتفتح شير الموبايل — الملخص ومعاه ' + files.length + ' تسجيل.') : 'اتفتح شير الموبايل — اختار تليجرام.';
         }).catch(function (err) {
           if (err && err.name === 'AbortError') return;
-          plain('المتصفح رفض الملفات — ابعت الملخص لوحده.');
+          openSharePanel(text, title, 'الشير مش راضي يفتح هنا — انسخ الملخص أو نزّله، أو جرّب الشير تاني من هنا.');
         });
         return;
       }
-      plain(files.length ? ('التسجيلات مش بتطلع من المتصفح ده (' + files.length + ') — الملخص بس.') : '');
-    }).catch(function () { plain(''); });
+    }
+    openSharePanel(text, title, 'المتصفح ده مش فيه شير — انسخ الملخص من هنا.');
+  }
+  function downloadText(text, name) {
+    try {
+      var blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+      return true;
+    } catch (e) { return false; }
   }
   function shareWeek() {
     shareText(buildWeekSummary(), 'حياتي — ملخص الأسبوع');
@@ -4312,6 +4394,32 @@ var MEM_S={"1":"ٱلفاتحة","2":"البقرة","3":"آل عمران","4":"
       buzz(); save(); sync(); return;
     }
     if (e.target.closest && e.target.closest('#shareBtn')) { shareSummary(); return; }
+    if (e.target.closest && e.target.closest('#shClose')) { closeSharePanel(); return; }
+    if (e.target.closest && e.target.closest('#shCopy')) {
+      var ta0 = document.getElementById('shText');
+      var note = document.getElementById('shNote');
+      var txt = ta0 ? ta0.value : '';
+      var done = function () { if (note) note.textContent = 'اتنسخ ✓ — الصقه في تليجرام.'; };
+      var fallback = function () {
+        try { ta0.select(); document.execCommand('copy'); done(); }
+        catch (err) { if (note) note.textContent = 'مش قادر ينسخ — حدد النص وانسخه بإيدك.'; }
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, fallback);
+      else fallback();
+      return;
+    }
+    if (e.target.closest && e.target.closest('#shDl')) {
+      var t1 = document.getElementById('shText');
+      var okDl = downloadText(t1 ? t1.value : '', 'حياتي-' + S.date + '.txt');
+      var n1 = document.getElementById('shNote');
+      if (n1) n1.textContent = okDl ? 'اتنزّل في التنزيلات.' : 'مش قادر ينزّل هنا.';
+      return;
+    }
+    if (e.target.closest && e.target.closest('#shRetry')) {
+      closeSharePanel();
+      tryShareNow();
+      return;
+    }
     if (e.target.closest && e.target.closest('#shareWeek')) { shareWeek(); return; }
     var sb = e.target.closest ? e.target.closest('[data-subj]') : null;
     if (sb) {

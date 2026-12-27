@@ -977,6 +977,7 @@ body{background:radial-gradient(120% 55% at 50% -12%,#FFFEF9 0%,#FDF8EC 42%,#FAF
 .shbtns button{flex:1;min-width:104px;padding:11px;border-radius:12px;border:1px solid rgba(201,161,92,.42);background:rgba(201,161,92,.16);color:var(--gold);font:inherit;font-size:12.5px;font-weight:700}
 .shbtns button.ghost{background:var(--surface2);border-color:var(--line);color:var(--ink2);font-weight:600}
 .shnote{margin-top:9px;font-size:11.5px;line-height:1.6;color:var(--ink3);min-height:16px}
+.shcaps{margin-top:7px;font-size:10.5px;line-height:1.5;color:var(--ink3);opacity:.85;word-break:break-word}
 </style>
 </head>
 <body>
@@ -1050,8 +1051,11 @@ body{background:radial-gradient(120% 55% at 50% -12%,#FFFEF9 0%,#FDF8EC 42%,#FAF
       <button id="shCopy" type="button">انسخ الملخص</button>
       <button id="shDl" type="button" class="ghost">نزّل الملخص</button>
       <button id="shRetry" type="button">جرّب الشير</button>
+      <button id="shAudio" type="button" class="ghost">نزّل التسجيلات</button>
+      <button id="shDiag" type="button" class="ghost">انسخ التشخيص</button>
     </div>
     <div class="shnote" id="shNote"></div>
+    <div class="shcaps" id="shCaps"></div>
   </div>
 </div>
 <div class="mpflash" id="memFlash"></div>
@@ -3741,35 +3745,105 @@ var MEM_S={"1":"ٱلفاتحة","2":"البقرة","3":"آل عمران","4":"
     else if (t.indexOf('mpeg') >= 0) ext = 'mp3';
     return 'حياتي ' + S.date + ' - ساعة ' + pad(rec.hour) + '.' + ext;
   }
+  function clipsToFiles(clips) {
+    var list = Object.keys(clips || {}).map(function (k) { return clips[k]; })
+      .filter(function (c) { return c && c.blob; })
+      .sort(function (a, b) { return (+a.hour) - (+b.hour); });
+    return list.map(function (c) {
+      try { return new File([c.blob], clipFileName(c), { type: c.blob.type || 'audio/webm' }); } catch (e) { return null; }
+    }).filter(Boolean);
+  }
   var VCL = { d: '', at: 0, files: [] };
   function vPrefetch(date) {
     if (VCL.d === date && (Date.now() - VCL.at) < 20000) return;
     VCL.d = date; VCL.at = Date.now();
     if (typeof vDay !== 'function') return;
     vDay(date).then(function (clips) {
-      var list = Object.keys(clips || {}).map(function (k) { return clips[k]; })
-        .filter(function (c) { return c && c.blob; })
-        .sort(function (a, b) { return (+a.hour) - (+b.hour); });
-      var files = list.map(function (c) {
-        try { return new File([c.blob], clipFileName(c), { type: c.blob.type || 'audio/webm' }); } catch (e) { return null; }
-      }).filter(Boolean);
-      VCL = { d: date, at: Date.now(), files: files };
+      VCL = { d: date, at: Date.now(), files: clipsToFiles(clips) };
     }).catch(function () { VCL = { d: date, at: Date.now(), files: [] }; });
   }
   function shareFilesNow(date) {
     if (VCL.d !== date || !VCL.files || !VCL.files.length) return [];
     return VCL.files;
   }
+  var SHERR = [];
+  var SHP = { text: '', title: '' };
+  function shareCaps() {
+    var c = { secure: false, share: false, can: false, files: false, text: false, clip: false, ua: '' };
+    try { c.secure = !!window.isSecureContext; } catch (e) {}
+    try { c.share = typeof navigator.share === 'function'; } catch (e) {}
+    try { c.can = typeof navigator.canShare === 'function'; } catch (e) {}
+    try { c.clip = !!(navigator.clipboard && navigator.clipboard.writeText); } catch (e) {}
+    try { c.ua = navigator.userAgent || ''; } catch (e) {}
+    if (c.can) {
+      try {
+        var pf = new File([new Blob(['x'], { type: 'audio/webm' })], 't.webm', { type: 'audio/webm' });
+        c.files = !!navigator.canShare({ files: [pf] });
+      } catch (e) {}
+      try { c.text = !!navigator.canShare({ text: 'x' }); } catch (e) {}
+    }
+    return c;
+  }
+  function capsLine() {
+    var c = shareCaps(), y = function (b) { return b ? 'أيوه' : 'لأ'; };
+    var out = 'المتصفح بيقول: شير ' + y(c.share) + ' · ملفات ' + y(c.files) + ' · نص ' + y(c.text) + ' · نسخ ' + y(c.clip);
+    if (!c.secure) out += ' · الصفحة مش آمنة';
+    return out;
+  }
+  function diagText() {
+    var c = shareCaps();
+    return 'حياتي ' + S.date + ' — تشخيص المشاركة' +
+      '\nnavigator.share: ' + c.share +
+      '\nnavigator.canShare: ' + c.can +
+      '\ncanShare files: ' + c.files +
+      '\ncanShare text: ' + c.text +
+      '\nclipboard: ' + c.clip +
+      '\nsecure: ' + c.secure +
+      '\nأخطاء: ' + (SHERR.length ? SHERR.join(' | ') : 'مفيش') +
+      '\nUA: ' + c.ua;
+  }
+  function shNote(msg) {
+    var el = document.getElementById('shNote');
+    if (el) el.textContent = msg || '';
+  }
+  function copyQuiet(text) {
+    return new Promise(function (res) {
+      var fb = function () {
+        try {
+          var ta = document.getElementById('shText');
+          if (ta && ta.value === text) { ta.removeAttribute('readonly'); ta.select(); }
+          var t2 = document.createElement('textarea');
+          t2.value = text; t2.style.position = 'fixed'; t2.style.opacity = '0';
+          document.body.appendChild(t2); t2.select();
+          var okk = document.execCommand('copy');
+          t2.remove();
+          if (ta) ta.setAttribute('readonly', 'readonly');
+          res(!!okk);
+        } catch (e) { res(false); }
+      };
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () { res(true); }, fb);
+        } else fb();
+      } catch (e) { fb(); }
+    });
+  }
   function openSharePanel(text, title, note) {
     var wrap = document.getElementById('shWrap');
-    if (!wrap) { copyText(text); return; }
-    document.getElementById('shTitle').textContent = title || 'ملخص اليوم';
-    document.getElementById('shText').value = text;
-    document.getElementById('shNote').textContent = note || '';
+    if (text) SHP.text = text;
+    if (title) SHP.title = title;
+    if (!wrap) { copyQuiet(SHP.text); return; }
+    document.getElementById('shTitle').textContent = SHP.title || 'ملخص اليوم';
+    document.getElementById('shText').value = SHP.text;
+    var n = shareFilesNow(S.date).length;
+    shNote((note || '') + (n ? (' في ' + n + ' تسجيل صوتي جاهزين للتنزيل.') : ''));
+    var cl = document.getElementById('shCaps');
+    if (cl) cl.textContent = capsLine();
+    var c = shareCaps();
+    var rb = document.getElementById('shRetry');
+    if (rb) rb.textContent = (c.share && (c.files || c.text)) ? 'جرّب الشير' : 'انسخه دلوقتي';
     wrap.hidden = false;
     document.body.style.overflow = 'hidden';
-    var n = shareFilesNow(S.date).length;
-    document.getElementById('shNote').textContent = (note || '') + (n ? (' في ' + n + ' تسجيل صوتي جاهزين للتنزيل.') : '');
   }
   function closeSharePanel() {
     var wrap = document.getElementById('shWrap');
@@ -3777,50 +3851,139 @@ var MEM_S={"1":"ٱلفاتحة","2":"البقرة","3":"آل عمران","4":"
     wrap.hidden = true;
     document.body.style.overflow = '';
   }
-  function tryShareNow() {
-    var text = buildSummary(), title = 'حياتي — ' + fmtDate.format(parseDate(S.date));
-    var hint = document.getElementById('shareHint');
-    var files = shareFilesNow(S.date);
-    var canFiles = false;
-    try { canFiles = files.length > 0 && !!navigator.canShare && navigator.canShare({ files: files }); } catch (e) { canFiles = false; }
-    if (!navigator.share) { openSharePanel(text, title, 'المتصفح ده مش فيه شير — انسخ الملخص من هنا.'); return false; }
-    var payload = { title: title, text: text };
-    if (canFiles) payload.files = files;
+  function shareFail(err) {
+    var nm = (err && (err.name || err.message)) || 'خطأ';
+    SHERR.push(nm);
+    while (SHERR.length > 4) SHERR.shift();
+    var cl = document.getElementById('shCaps');
+    if (cl) cl.textContent = capsLine();
+    return nm;
+  }
+  function doShare(payload) {
     var p;
     try { p = navigator.share(payload); } catch (e) { p = Promise.reject(e); }
-    if (p && p.then) {
-      p.then(function () {
-        if (hint) hint.textContent = canFiles ? ('اتفتح شير الموبايل — الملخص ومعاه ' + files.length + ' تسجيل.') : 'اتفتح شير الموبايل — اختار تليجرام.';
+    return p;
+  }
+  function shareDoneMsg(withFiles, n) {
+    var hint = document.getElementById('shareHint');
+    if (hint) hint.textContent = withFiles ? ('اتفتح شير الموبايل — الملخص ومعاه ' + n + ' تسجيل.') : 'اتفتح شير الموبايل بالملخص — اختار تليجرام.';
+  }
+  function textOnlyShare(title, text) {
+    var hint = document.getElementById('shareHint');
+    if (typeof navigator.share !== 'function') { copyAfter('المتصفح ده مش فيه شير خالص — لو فاتح من تليجرام، افتحه من كروم. '); return; }
+    shNote('بجرب الشير بالنص لوحده…');
+    doShare({ title: title, text: text }).then(function () {
+      closeSharePanel();
+      shareDoneMsg(false, 0);
+    }).catch(function (err) {
+      if (err && err.name === 'AbortError') { shNote('قفلت الشير بنفسك. جرّب تاني، أو انسخ من تحت.'); return; }
+      copyAfter('الشير بالنص اترفض كمان (' + shareFail(err) + '). ');
+    });
+  }
+  function copyAfter(prefix) {
+    shNote(prefix + 'بنسخلك الملخص…');
+    copyQuiet(SHP.text).then(function (ok) {
+      if (ok) shNote(prefix + 'الملخص اتنسخ ✓ — الصقه في تليجرام. ولو فاتح التطبيق من جوه تليجرام، افتحه من كروم.');
+      else shNote(prefix + 'مش قادر ينسخ لوحده — دوس «انسخ الملخص» أو «نزّل الملخص».');
+    });
+  }
+  function tryShareNow() {
+    var c = shareCaps();
+    var text = SHP.text, title = SHP.title || ('حياتي — ' + fmtDate.format(parseDate(S.date)));
+    var files = shareFilesNow(S.date);
+    var canFiles = false;
+    if (files.length && c.can) { try { canFiles = !!navigator.canShare({ files: files }); } catch (e) { canFiles = false; } }
+    if (!c.share) { copyAfter('المتصفح ده مش فيه شير خالص — لو فاتح من تليجرام، افتحه من كروم. '); return false; }
+    if (canFiles) {
+      shNote('بجرب الشير بالملفات…');
+      doShare({ title: title, text: text, files: files }).then(function () {
+        closeSharePanel();
+        shareDoneMsg(true, files.length);
       }).catch(function (err) {
-        if (err && err.name === 'AbortError') return;
-        openSharePanel(text, title, 'الشير مش راضي يفتح هنا — انسخ الملخص أو نزّله.');
+        if (err && err.name === 'AbortError') { shNote('قفلت الشير بنفسك. جرّب تاني، أو انسخ من تحت.'); return; }
+        var nm = shareFail(err);
+        shNote('الشير بالملفات اترفض (' + nm + ') — بجرب النص لوحده…');
+        textOnlyShare(title, text);
       });
+      return true;
     }
+    textOnlyShare(title, text);
     return true;
+  }
+  function saveFiles(files) {
+    var okN = 0;
+    files.forEach(function (f, i) {
+      setTimeout(function () {
+        try {
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(f);
+          a.download = f.name;
+          a.rel = 'noopener';
+          document.body.appendChild(a);
+          a.click();
+          okN++;
+          setTimeout(function () { a.remove(); }, 4000);
+          shNote('بنزّل التسجيلات… ' + okN + ' من ' + files.length);
+        } catch (e) {
+          shNote('مش قادر ينزّل التسجيلات هنا — جرّب الشير أو انسخ الملخص.');
+        }
+      }, i * 700);
+    });
+    setTimeout(function () {
+      if (okN) shNote('اتنزّل ' + okN + ' تسجيل في التنزيلات — ارفعهم في تليجرام بنفسك. (لو المتصفح سأل، اسمح بالتنزيلات المتعددة.)');
+    }, files.length * 700 + 1500);
+  }
+  function downloadClips() {
+    var files = shareFilesNow(S.date);
+    if (files.length) { saveFiles(files); return files.length; }
+    shNote('بجهز تسجيلات اليوم…');
+    vPrefetch(S.date);
+    var tries = 0;
+    var timer = setInterval(function () {
+      tries++;
+      var fs = shareFilesNow(S.date);
+      if (fs.length) { clearInterval(timer); saveFiles(fs); return; }
+      if (tries >= 10) {
+        clearInterval(timer);
+        shNote('مش لاقي تسجيلات محفوظة لليوم ده — لو فيه تسجيلات، اقفل التطبيق وافتحه وجرب تاني.');
+      }
+    }, 500);
+    return 0;
   }
   function shareSummary() {
     vPrefetch(S.date);
     var text = buildSummary(), title = 'حياتي — ' + fmtDate.format(parseDate(S.date));
+    SHP.text = text; SHP.title = title;
     var files = shareFilesNow(S.date);
+    var c = shareCaps();
+    if (!c.share) { openSharePanel(text, title, 'المتصفح ده مش فيه شير — انسخ الملخص من هنا. (لو فاتح التطبيق من جوه تليجرام، افتحه من كروم.)'); return; }
     var canFiles = false;
-    try { canFiles = files.length > 0 && !!navigator.canShare && navigator.canShare({ files: files }); } catch (e) { canFiles = false; }
-    var hint = document.getElementById('shareHint');
-    if (navigator.share) {
-      var payload = { title: title, text: text };
-      if (canFiles) payload.files = files;
-      var p;
-      try { p = navigator.share(payload); } catch (e) { p = Promise.reject(e); }
-      if (p && p.then) {
-        p.then(function () {
-          if (hint) hint.textContent = canFiles ? ('اتفتح شير الموبايل — الملخص ومعاه ' + files.length + ' تسجيل.') : 'اتفتح شير الموبايل — اختار تليجرام.';
-        }).catch(function (err) {
-          if (err && err.name === 'AbortError') return;
-          openSharePanel(text, title, 'الشير مش راضي يفتح هنا — انسخ الملخص أو نزّله، أو جرّب الشير تاني من هنا.');
+    if (files.length && c.can) { try { canFiles = !!navigator.canShare({ files: files }); } catch (e) { canFiles = false; } }
+    var payload = { title: title, text: text };
+    if (canFiles) payload.files = files;
+    doShare(payload).then(function () {
+      shareDoneMsg(canFiles, files.length);
+    }).catch(function (err) {
+      if (err && err.name === 'AbortError') return;
+      var nm = shareFail(err);
+      if (canFiles) {
+        doShare({ title: title, text: text }).then(function () {
+          shareDoneMsg(false, 0);
+        }).catch(function (e2) {
+          if (e2 && e2.name === 'AbortError') return;
+          var nm2 = shareFail(e2);
+          openSharePanel(text, title, 'الشير مش راضي يفتح (' + nm2 + ') — بنسخلك الملخص، أو نزّله من هنا.');
+          copyQuiet(text).then(function (ok) {
+            if (ok) shNote('الشير مش راضي يفتح (' + nm2 + ') — الملخص اتنسخ ✓، الصقه في تليجرام.');
+          });
         });
         return;
       }
-    }
-    openSharePanel(text, title, 'المتصفح ده مش فيه شير — انسخ الملخص من هنا.');
+      openSharePanel(text, title, 'الشير مش راضي يفتح (' + nm + ') — بنسخلك الملخص، أو نزّله من هنا.');
+      copyQuiet(text).then(function (ok) {
+        if (ok) shNote('الشير مش راضي يفتح (' + nm + ') — الملخص اتنسخ ✓، الصقه في تليجرام.');
+      });
+    });
   }
   function downloadText(text, name) {
     try {
@@ -4416,8 +4579,18 @@ var MEM_S={"1":"ٱلفاتحة","2":"البقرة","3":"آل عمران","4":"
       return;
     }
     if (e.target.closest && e.target.closest('#shRetry')) {
-      closeSharePanel();
       tryShareNow();
+      return;
+    }
+    if (e.target.closest && e.target.closest('#shAudio')) {
+      downloadClips();
+      return;
+    }
+    if (e.target.closest && e.target.closest('#shDiag')) {
+      var dn = document.getElementById('shNote');
+      copyQuiet(diagText()).then(function (ok) {
+        if (dn) dn.textContent = ok ? 'التشخيص اتنسخ ✓ — ابعته ليّا في تليجرام.' : 'مش قادر ينسخ التشخيص.';
+      });
       return;
     }
     if (e.target.closest && e.target.closest('#shareWeek')) { shareWeek(); return; }

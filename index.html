@@ -951,6 +951,18 @@ body{background:radial-gradient(120% 55% at 50% -12%,#FFFEF9 0%,#FDF8EC 42%,#FAF
 .bcbar i{display:block;height:100%;border-radius:99px;background:var(--brass);transition:width .4s}
 .bclbl{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--ink3);margin-top:6px}
 .bclbl b{color:var(--gold);font-size:11.5px}
+
+.mpaddrow{display:flex;align-items:center;gap:8px;padding:10px 13px;border-top:1px solid var(--line2);font-size:12.5px;color:var(--ink2)}
+.mpaddrow label{flex:1;line-height:1.4}
+.mpaddrow input{width:84px;padding:9px 6px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);font:inherit;font-size:14px;text-align:center;color:var(--ink)}
+.mpaddrow button{padding:9px 14px;border-radius:10px;border:1px solid rgba(201,161,92,.45);background:rgba(201,161,92,.16);color:var(--gold);font:inherit;font-size:12.5px;font-weight:700}
+.mpaddrow.small{font-size:11.5px;color:var(--ink3)}
+
+.mprchips{display:flex;flex-wrap:wrap;gap:8px;padding:11px 13px}
+.mprchip{padding:9px 13px;border-radius:11px;border:1px solid var(--line);background:var(--surface2);color:var(--ink2);font:inherit;font-size:12.5px;font-weight:600}
+.mprchip.done{background:rgba(62,123,88,.14);border-color:rgba(62,123,88,.35);color:var(--ok)}
+.mprchip:active{transform:scale(.98)}
+.mprevnote{padding:0 13px 12px;margin:0;font-size:11.5px;color:var(--ink3);line-height:1.6}
 </style>
 </head>
 <body>
@@ -986,6 +998,7 @@ body{background:radial-gradient(120% 55% at 50% -12%,#FFFEF9 0%,#FDF8EC 42%,#FAF
     </div>
     <button class="mpresume" id="memResume" type="button" hidden>—</button>
     <div class="mpgate" id="memGate"></div>
+    <div class="mprec" id="memRevCard" style="margin-top:12px"></div>
     <div class="mprep" id="memRep"></div>
     <div class="mphead"><span>آية آية</span><span id="memCount">—</span></div>
     <div class="bcstage" id="memStage"></div>
@@ -998,6 +1011,20 @@ body{background:radial-gradient(120% 55% at 50% -12%,#FFFEF9 0%,#FDF8EC 42%,#FAF
     <div class="bclbl"><span id="memAyahDone">—</span><span id="memAyahRest"></span></div>
     <p class="mpnote">دوس على الدايرة كل مرة تخلّص الآية، ولما توصل لعدد التكرار الآية تخلص ولوحدها اللي بعدها ييجي. دوس مطوّل عليها لو عايز تصفّرها.</p>
     <div class="mprec" id="memRec"></div>
+    <div class="mprec" id="memAddCard" style="margin-top:12px">
+      <div class="mrh"><b>حفظ قبل التطبيق</b><span>سجّل اللي حفظته قبل كده</span></div>
+      <div class="mpaddrow">
+        <label for="memUpTo">حافظ لحد صفحة</label>
+        <input id="memUpTo" type="number" inputmode="numeric" min="1" max="604" placeholder="196" aria-label="حافظ لحد صفحة">
+        <button id="memUpToGo" type="button">سجّل</button>
+      </div>
+      <div class="mpaddrow small">
+        <label for="memOne">أو صفحة واحدة بس</label>
+        <input id="memOne" type="number" inputmode="numeric" min="1" max="604" placeholder="—" aria-label="صفحة واحدة">
+        <button id="memOneGo" type="button">أضف</button>
+      </div>
+      <p class="mpnote" style="padding:0 13px 12px;margin:0">الصفحات دي بتتسجل من غير تاريخ («قبل التطبيق»)، ومش بتتحسب حفظ النهاردة ولا بتفتح المراجعة.</p>
+    </div>
   </div>
 </div>
 <div class="mpflash" id="memFlash"></div>
@@ -1700,6 +1727,7 @@ body{background:radial-gradient(120% 55% at 50% -12%,#FFFEF9 0%,#FDF8EC 42%,#FAF
             var pn = +k, r = parsed.mem.pages[k];
             if (!(pn >= 1 && pn <= 604) || !r || typeof r !== 'object') return;
             var o = { d: (typeof r.d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.d)) ? r.d : null,
+                      pre: r.pre ? 1 : 0,
                       t: (+r.t === 7) ? 7 : ((+r.t === 5) ? 5 : 3), c: {} };
             if (r.c && typeof r.c === 'object') Object.keys(r.c).forEach(function (j) {
               var v = +r.c[j]; if (v > 0 && +j > 0) o.c[j] = Math.min(99, Math.round(v));
@@ -1848,8 +1876,30 @@ var MEM_S={"1":"ٱلفاتحة","2":"البقرة","3":"آل عمران","4":"
   }
   function memFull(p) { var info = memInfo(p); return info.n > 0 && memDone(p) >= info.n; }
   function memLast() {
-    var m = memData(), ks = Object.keys(m.pages).filter(function (k) { return m.pages[k] && m.pages[k].d; }).map(Number).sort(function (a, b) { return a - b; });
+    var m = memData(), ks = Object.keys(m.pages).filter(function (k) { return m.pages[k] && (m.pages[k].d || m.pages[k].pre); }).map(Number).sort(function (a, b) { return a - b; });
     return ks.length ? ks[ks.length - 1] : 0;
+  }
+  function memRegisterUpTo(n) {
+    n = Math.round(+n);
+    if (!(n >= 1 && n <= 604)) { memFlash('اكتب رقم صفحة من 1 لـ 604'); return; }
+    var m = memData(), added = 0;
+    for (var p = 1; p <= n; p++) {
+      var r = memRec(p);
+      if (!r.d && !r.pre) { r.pre = 1; added++; }
+    }
+    m.cur = Math.min(604, n + 1);
+    S.memA = 0; S.memAP = null;
+    buzz(); save(); sync();
+    memFlash('اتسجل ' + n + ' صفحة — واقف على ' + m.cur);
+  }
+  function memRegisterOne(n) {
+    n = Math.round(+n);
+    if (!(n >= 1 && n <= 604)) { memFlash('اكتب رقم صفحة من 1 لـ 604'); return; }
+    var r = memRec(n);
+    if (r.d || r.pre) { memFlash('الصفحة ' + n + ' متسجلة خلاص'); return; }
+    r.pre = 1;
+    buzz(); save(); sync();
+    memFlash('اتسجلت صفحة ' + n);
   }
   function memCur() { var m = memData(); return Math.max(1, Math.min(604, +m.cur || 1)); }
   function memFlash(t) {
@@ -1904,8 +1954,8 @@ var MEM_S={"1":"ٱلفاتحة","2":"البقرة","3":"آل عمران","4":"
     var n = list.length;
     if (S.memAP !== p || !(+S.memA > 0)) {
       S.memAP = p; S.memA = 0;
-      var r = memRec(p), t = +r.t || memTgt();
-      for (var i = 1; i <= n; i++) if ((+r.c[i] || 0) < t) { S.memA = i; break; }
+      var pr = memData().pages[p] || {}, t = +pr.t || memTgt();
+      for (var i = 1; i <= n; i++) if ((+(pr.c || {})[i] || 0) < t) { S.memA = i; break; }
       if (!S.memA) S.memA = n;
     }
     S.memA = Math.max(1, Math.min(n || 1, S.memA));
@@ -1915,6 +1965,76 @@ var MEM_S={"1":"ٱلفاتحة","2":"البقرة","3":"آل عمران","4":"
     var r = memRec(p), t = +r.t || memTgt(), n = list.length;
     for (var k = 1; k <= n; k++) { var i = ((from - 1 + k) % n) + 1; if ((+r.c[i] || 0) < t) return i; }
     return from;
+  }
+
+  /* ---------- rolling review plan ---------- */
+  function revSize() { return Math.max(1, Math.min(30, +db.settings.revTarget || 5)); }
+  function revPortion(start, n) {
+    var last = memLast(), out = [];
+    if (!last) return out;
+    var p = ((Math.max(1, Math.round(start)) - 1) % last) + 1;
+    for (var k = 0; k < Math.min(n, last); k++) { out.push(p); p = (p >= last) ? 1 : p + 1; }
+    return out;
+  }
+  function revPlan() {
+    memData();
+    if (!db.rev || typeof db.rev !== 'object') db.rev = { p: 1, d: '', today: [], done: {} };
+    var R = db.rev;
+    if (!Array.isArray(R.today)) R.today = [];
+    if (!R.done || typeof R.done !== 'object') R.done = {};
+    if (!(+R.p > 0)) R.p = 1;
+    if (R.d !== S.date) { R.d = S.date; R.done = {}; R.today = revPortion(R.p, revSize()); }
+    return R;
+  }
+  function revTick(page) {
+    var R = revPlan(), last = memLast();
+    if (!last) { memFlash('سجّل اللي حفظته الأول'); return; }
+    if (R.done[page]) { memFlash('الصفحة دي متأشرة خلاص النهاردة'); return; }
+    R.done[page] = 1;
+    var d = day();
+    d.q.rev = (+d.q.rev || 0) + 1;
+    var allDone = R.today.length > 0;
+    for (var i = 0; i < R.today.length; i++) if (!R.done[R.today[i]]) { allDone = false; break; }
+    if (allDone) {
+      var nextP = R.today[R.today.length - 1] + 1;
+      R.p = (nextP > last) ? 1 : nextP;
+    }
+    buzz(); save(); sync();
+    var left = Math.max(0, revSize() - (+d.q.rev || 0));
+    memFlash(allDone ? 'خلصت مراجعة النهاردة ✓' : ('صفحة ' + page + ' اتأشرت — باقي ' + left));
+  }
+  function revSetSize(delta) {
+    var n = Math.max(1, Math.min(30, revSize() + delta));
+    db.settings.revTarget = n;
+    var R = revPlan();
+    R.today = revPortion(R.p, n);
+    R.done = {};
+    buzz(); save(); sync();
+  }
+  function renderRev() {
+    var box = document.getElementById('memRevCard');
+    if (!box) return;
+    var last = memLast(), R = revPlan();
+    if (!last) {
+      box.innerHTML = '<div class="mrh"><b>مراجعة النهاردة</b><span>لسه</span></div>' +
+        '<p class="mprevnote">سجّل اللي حفظته قبل التطبيق (تحت)، وبعدها هنا هتلاقي مراجعة يومية مرتّبة على كل اللي حفظته.</p>';
+      return;
+    }
+    var today = R.today.length ? R.today : revPortion(R.p, revSize());
+    var idx = -1;
+    for (var i = 0; i < today.length; i++) if (!R.done[today[i]]) { idx = i; break; }
+    var pos = (idx < 0) ? 'خلصت النهاردة ✓' : ((idx + 1) + ' من ' + today.length + ' النهاردة');
+    box.innerHTML = '<div class="mrh"><b>مراجعة النهاردة</b><span>' + pos + '</span></div>' +
+      '<div class="mprchips">' + today.map(function (pg) {
+        return '<button class="mprchip' + (R.done[pg] ? ' done' : '') + '" type="button" data-revpage="' + pg + '">صفحة ' + pg + '</button>';
+      }).join('') + '</div>' +
+      '<div class="mpaddrow small"><label>صفحات المراجعة في اليوم</label>' +
+      '<div class="mpstep"><button type="button" data-revsize="-1">−</button>' +
+      '<button type="button" class="on" data-revsize="0">' + revSize() + '</button>' +
+      '<button type="button" data-revsize="1">+</button></div></div>' +
+      '<p class="mprevnote">' + (idx < 0
+        ? ('خلصت مراجعة النهاردة. بكرة بتبدأ من صفحة ' + R.p + '.')
+        : ('مرتّبة على اللي حفظته، ' + revSize() + ' صفحات كل يوم. وقفت عند صفحة ' + R.p + ' — لو فاتك يوم بنكمّل من هنا، مفيش تراكم.')) + '</p>';
   }
   function memTapAyahCur() {
     var p = memCur(), g = memGate();
@@ -1972,14 +2092,14 @@ var MEM_S={"1":"ٱلفاتحة","2":"البقرة","3":"آل عمران","4":"
       gate.innerHTML = '<h4>المراجعة خلصت — الحفظ مفتوح</h4><p>راجعت ' + g.n + ' من ' + g.t +
         ' صفحات النهاردة. تقدر تحفظ الصفحة الجديدة.</p><div class="mpbar"><i style="width:100%"></i></div>';
     } else {
-      var due = hifzDue().length;
+      var due = hifzDue().length, hasPlan = memLast() > 0;
       gate.className = 'mpgate';
       gate.innerHTML = '<h4>الحفظ مقفول — المراجعة الأول</h4><p>لازم تخلّص مراجعة النهاردة (' + g.t +
         ' صفحات) قبل ما تحفظ جديد. باقي ' + (g.t - g.n) + ' ' + ((g.t - g.n) === 1 ? 'صفحة' : 'صفحات') +
-        (due ? '، وفي ' + due + ' صفحة مستحقة في قايمة المراجعة.' : '.') + '</p>' +
+        (hasPlan ? ' — أشّرهم من «مراجعة النهاردة» تحت.' : (due ? '، وفي ' + due + ' صفحة مستحقة في قايمة المراجعة.' : '.')) + '</p>' +
         '<div class="mpbar"><i style="width:' + Math.round((g.n / g.t) * 100) + '%"></i></div>' +
-        '<div class="mpact"><button type="button" data-memrev="1">خلصت مراجعة صفحة (' + g.n + '/' + g.t + ')</button>' +
-        (due ? '<button type="button" class="ghost" data-memgo="1">قايمة المراجعة</button>' : '') + '</div>';
+        (hasPlan ? '' : ('<div class="mpact"><button type="button" data-memrev="1">خلصت مراجعة صفحة (' + g.n + '/' + g.t + ')</button>' +
+        (due ? '<button type="button" class="ghost" data-memgo="1">قايمة المراجعة</button>' : '') + '</div>'));
     }
 
     var rep = document.getElementById('memRep');
@@ -2015,20 +2135,37 @@ var MEM_S={"1":"ٱلفاتحة","2":"البقرة","3":"آل عمران","4":"
       document.getElementById('memAyahNext').disabled = i >= list.length;
     }
 
+    renderRev();
+
     /* record */
-    var m = memData();
-    var ks = Object.keys(m.pages).filter(function (k) { return m.pages[k] && m.pages[k].d; })
-      .sort(function (a, b) { return (+b) - (+a); });
-    var rec = '<div class="mrh"><b>الصفحات المحفوظة</b><span>' + ks.length + ' صفحة</span></div>';
-    if (!ks.length) {
-      rec += '<div class="mpempty">لسه مفيش صفحة كاملة. أول ما تخلّص كل آيات صفحة، هتتسجل هنا بتاريخها.</div>';
+    var m = memData(), dated = [], pre = [];
+    Object.keys(m.pages).forEach(function (k) {
+      var rr = m.pages[k], pn = +k;
+      if (!rr) return;
+      if (rr.d) dated.push({ p: pn, d: rr.d });
+      else if (rr.pre) pre.push(pn);
+    });
+    dated.sort(function (a, b) { return b.p - a.p; });
+    pre.sort(function (a, b) { return a - b; });
+    var ranges = [];
+    pre.forEach(function (pn) {
+      var lastR = ranges[ranges.length - 1];
+      if (lastR && pn === lastR[1] + 1) lastR[1] = pn; else ranges.push([pn, pn]);
+    });
+    var totalRec = dated.length + pre.length;
+    var rec = '<div class="mrh"><b>الصفحات المحفوظة</b><span>' + totalRec + ' صفحة</span></div>';
+    if (!totalRec) {
+      rec += '<div class="mpempty">لسه مفيش صفحة. سجّل اللي حفظته قبل التطبيق تحت، أو خلّص آيات صفحة وهتتسجل لوحدها بتاريخها.</div>';
     } else {
-      rec += ks.slice(0, 30).map(function (k) {
-        var rr = m.pages[k];
-        return '<div class="mprecrow"><b>صفحة ' + k + '</b><span>' + memLabel(k) + '</span><span>' +
-          (rr.d ? fmtShort.format(parseKey(rr.d)) : '') + '</span></div>';
+      rec += ranges.map(function (rg) {
+        var lbl = (rg[0] === rg[1]) ? ('صفحة ' + rg[0]) : ('صفحات ' + rg[0] + '–' + rg[1]);
+        return '<div class="mprecrow"><b>' + lbl + '</b><span>' + memLabel(rg[1]) + '</span><span>قبل التطبيق</span></div>';
       }).join('');
-      if (ks.length > 30) rec += '<div class="mpempty">و' + (ks.length - 30) + ' صفحة أقدم.</div>';
+      rec += dated.slice(0, 30).map(function (o) {
+        return '<div class="mprecrow"><b>صفحة ' + o.p + '</b><span>' + memLabel(o.p) + '</span><span>' +
+          fmtShort.format(parseKey(o.d)) + '</span></div>';
+      }).join('');
+      if (dated.length > 30) rec += '<div class="mpempty">و' + (dated.length - 30) + ' صفحة أقدم.</div>';
     }
     document.getElementById('memRec').innerHTML = rec;
   }
@@ -4399,6 +4536,22 @@ var MEM_S={"1":"ٱلفاتحة","2":"البقرة","3":"آل عمران","4":"
   document.getElementById('qOpen').addEventListener('click', function () { buzz(); openQuick(); });
   document.getElementById('memOpen').addEventListener('click', function () { buzz(); openMem(); });
   document.getElementById('memAyahPrev').addEventListener('click', function () { memAyahStep(-1); });
+  document.getElementById('memRevCard').addEventListener('click', function (e) {
+    var c = e.target.closest ? e.target.closest('[data-revpage]') : null;
+    if (c) { revTick(+c.getAttribute('data-revpage')); return; }
+    var z = e.target.closest ? e.target.closest('[data-revsize]') : null;
+    if (z) { var dd = +z.getAttribute('data-revsize'); if (dd) revSetSize(dd); return; }
+  });
+  document.getElementById('memUpToGo').addEventListener('click', function () {
+    var el = document.getElementById('memUpTo');
+    memRegisterUpTo(el.value);
+  });
+  document.getElementById('memOneGo').addEventListener('click', function () {
+    var el = document.getElementById('memOne');
+    memRegisterOne(el.value);
+  });
+  document.getElementById('memUpTo').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('memUpToGo').click(); } });
+  document.getElementById('memOne').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('memOneGo').click(); } });
   document.getElementById('memAyahNext').addEventListener('click', function () { memAyahStep(1); });
   document.getElementById('memBack').addEventListener('click', function () { buzz(); closeMem(); });
   document.getElementById('memPrev').addEventListener('click', function () { memStepPage(-1); });

@@ -1430,7 +1430,7 @@ body{background:radial-gradient(120% 55% at 50% -12%,#FFFEF9 0%,#FDF8EC 42%,#FAF
       <div class="sharerow">
         <button class="sharebtn" id="shareBtn" type="button">
           <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v5a1 1 0 001 1h12a1 1 0 001-1v-5"/></svg>
-          ملخص النهاردة
+          شارك ملخص اليوم
         </button>
         <button class="sharebtn ghost" id="shareWeek" type="button">ملخص الأسبوع</button>
         <button class="sharebtn brass" id="cardBtn" type="button">
@@ -1438,7 +1438,7 @@ body{background:radial-gradient(120% 55% at 50% -12%,#FFFEF9 0%,#FDF8EC 42%,#FAF
           صورة اليوم
         </button>
       </div>
-      <div class="sharehint" id="shareHint">يفتح شير الموبايل، تختار منه تليجرام وتبعته.</div>
+      <div class="sharehint" id="shareHint">يفتح شير الموبايل بالملخص كله، ومعاه تسجيلات اليوم الصوتية لو المتصفح بيشير ملفات.</div>
     </div>
 
     <div class="card" id="perCard">
@@ -3707,8 +3707,49 @@ var MEM_S={"1":"ٱلفاتحة","2":"البقرة","3":"آل عمران","4":"
       copyText(text);
     }
   }
+  function clipFileName(rec) {
+    var t = (rec.blob && rec.blob.type) || '', ext = 'webm';
+    if (t.indexOf('mp4') >= 0 || t.indexOf('aac') >= 0) ext = 'm4a';
+    else if (t.indexOf('ogg') >= 0) ext = 'ogg';
+    else if (t.indexOf('mpeg') >= 0) ext = 'mp3';
+    return 'حياتي ' + S.date + ' - ساعة ' + pad(rec.hour) + '.' + ext;
+  }
   function shareSummary() {
-    shareText(buildSummary(), 'حياتي — ' + fmtDate.format(parseDate(S.date)));
+    var text = buildSummary(), title = 'حياتي — ' + fmtDate.format(parseDate(S.date));
+    var hint = document.getElementById('shareHint');
+    var plain = function (note) {
+      if (navigator.share) {
+        navigator.share({ title: title, text: text }).then(function () {
+          if (hint) hint.textContent = note || 'اتفتح شير الموبايل — اختار تليجرام.';
+        }).catch(function (err) {
+          if (err && err.name === 'AbortError') return;
+          copyText(text);
+        });
+      } else {
+        copyText(text);
+      }
+    };
+    var p = (typeof vDay === 'function') ? vDay(S.date) : Promise.reject();
+    p.then(function (clips) {
+      var list = Object.keys(clips || {}).map(function (k) { return clips[k]; })
+        .filter(function (c) { return c && c.blob; })
+        .sort(function (a, b) { return (+a.hour) - (+b.hour); });
+      var files = list.map(function (c) {
+        try { return new File([c.blob], clipFileName(c), { type: c.blob.type || 'audio/webm' }); } catch (e) { return null; }
+      }).filter(Boolean);
+      var canFiles = false;
+      try { canFiles = files.length > 0 && !!navigator.canShare && navigator.canShare({ files: files }); } catch (e) { canFiles = false; }
+      if (canFiles && navigator.share) {
+        navigator.share({ title: title, text: text, files: files }).then(function () {
+          if (hint) hint.textContent = 'اتفتح شير الموبايل — الملخص ومعاه ' + files.length + ' تسجيل.';
+        }).catch(function (err) {
+          if (err && err.name === 'AbortError') return;
+          plain('المتصفح رفض الملفات — ابعت الملخص لوحده.');
+        });
+        return;
+      }
+      plain(files.length ? ('التسجيلات مش بتطلع من المتصفح ده (' + files.length + ') — الملخص بس.') : '');
+    }).catch(function () { plain(''); });
   }
   function shareWeek() {
     shareText(buildWeekSummary(), 'حياتي — ملخص الأسبوع');

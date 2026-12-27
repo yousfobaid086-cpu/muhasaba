@@ -934,6 +934,8 @@ body{background:radial-gradient(120% 55% at 50% -12%,#FFFEF9 0%,#FDF8EC 42%,#FAF
 .bctrack{fill:none;stroke:rgba(31,27,20,.08);stroke-width:11}
 .bcfill{fill:none;stroke:var(--brass);stroke-width:11;stroke-linecap:round;transition:stroke-dashoffset .42s cubic-bezier(.22,.8,.28,1),stroke .3s}
 .bcring.done .bcfill{stroke:var(--ok)}
+.bcring.join .bcfill{stroke:var(--gold)}
+.bcring.join .bcname{color:var(--gold)}
 .bcring:active{transform:scale(.985)}
 .bcring.lock{opacity:.55}
 .bcmid{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;padding:0 22px;pointer-events:none}
@@ -1009,7 +1011,7 @@ body{background:radial-gradient(120% 55% at 50% -12%,#FFFEF9 0%,#FDF8EC 42%,#FAF
     </div>
     <div class="bcbar"><i id="memAyahBar"></i></div>
     <div class="bclbl"><span id="memAyahDone">—</span><span id="memAyahRest"></span></div>
-    <p class="mpnote">دوس على الدايرة كل مرة تخلّص الآية، ولما توصل لعدد التكرار الآية تخلص ولوحدها اللي بعدها ييجي. دوس مطوّل عليها لو عايز تصفّرها.</p>
+    <p class="mpnote">دوس على الدايرة كل مرة تخلّص الآية. لما الآية تخلص، الدايرة تتحوّل لربط: اقرأ من أول الصفحة لحد الآية دي مرة واحدة، وبعدها اللي بعدها ييجي لوحده. دوس مطوّل عليها لو عايز تصفّرها.</p>
     <div class="mprec" id="memRec"></div>
     <div class="mprec" id="memAddCard" style="margin-top:12px">
       <div class="mrh"><b>حفظ قبل التطبيق</b><span>سجّل اللي حفظته قبل كده</span></div>
@@ -1729,8 +1731,12 @@ body{background:radial-gradient(120% 55% at 50% -12%,#FFFEF9 0%,#FDF8EC 42%,#FAF
             var o = { d: (typeof r.d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.d)) ? r.d : null,
                       pre: r.pre ? 1 : 0,
                       t: (+r.t === 7) ? 7 : ((+r.t === 5) ? 5 : 3), c: {} };
+            o.jo = {};
             if (r.c && typeof r.c === 'object') Object.keys(r.c).forEach(function (j) {
               var v = +r.c[j]; if (v > 0 && +j > 0) o.c[j] = Math.min(99, Math.round(v));
+            });
+            if (r.jo && typeof r.jo === 'object') Object.keys(r.jo).forEach(function (j) {
+              if (r.jo[j] && +j > 0) o.jo[j] = 1;
             });
             db.mem.pages[pn] = o;
           });
@@ -1857,11 +1863,13 @@ var MEM_S={"1":"ٱلفاتحة","2":"البقرة","3":"آل عمران","4":"
     }).join(' · ');
   }
   function memTgt() { var t = +db.settings.hfT || 3; return t === 7 ? 7 : (t === 5 ? 5 : 3); }
+  function memRevTgt() { return 1; }
   function memRec(p) {
     var m = memData();
     if (!m.pages[p] || typeof m.pages[p] !== 'object') m.pages[p] = { d: null, t: memTgt(), c: {} };
     var r = m.pages[p];
     if (!r.c || typeof r.c !== 'object') r.c = {};
+    if (!r.jo || typeof r.jo !== 'object') r.jo = {};
     if (!(+r.t > 0)) r.t = memTgt();
     return r;
   }
@@ -1871,8 +1879,16 @@ var MEM_S={"1":"ٱلفاتحة","2":"البقرة","3":"آل عمران","4":"
   }
   function memDone(p) {
     var info = memInfo(p), r = memRec(p), t = +r.t || memTgt(), k = 0;
-    for (var i = 1; i <= info.n; i++) if ((+r.c[i] || 0) >= t) k++;
+    for (var i = 1; i <= info.n; i++) {
+      if ((+r.c[i] || 0) >= t && (i < 2 || r.jo[i])) k++;
+    }
     return k;
+  }
+  function memPhase(r, i) {
+    var t = +r.t || memTgt(), v = +r.c[i] || 0;
+    if (v < t) return 'mem';
+    if (i >= 2 && !r.jo[i]) return 'join';
+    return 'done';
   }
   function memFull(p) { var info = memInfo(p); return info.n > 0 && memDone(p) >= info.n; }
   function memLast() {
@@ -1932,8 +1948,9 @@ var MEM_S={"1":"ٱلفاتحة","2":"البقرة","3":"آل عمران","4":"
   }
   function memResetAyah(p, i) {
     var r = memRec(p);
-    if (!(+r.c[i] > 0)) return;
+    if (!(+r.c[i] > 0) && !r.jo[i]) return;
     r.c[i] = 0;
+    r.jo[i] = 0;
     buzz(); save(); sync();
     memFlash('اتصفّرت');
   }
@@ -2041,12 +2058,27 @@ var MEM_S={"1":"ٱلفاتحة","2":"البقرة","3":"آل عمران","4":"
     if (!g.ok) { memFlash('الحفظ مقفول — خلّص مراجعة النهاردة الأول (' + g.n + '/' + g.t + ')'); return; }
     var list = memAyatList(p);
     if (!list.length) return;
-    var i = memAyahIdx(p, list), r = memRec(p), t = +r.t || memTgt(), v = +r.c[i] || 0;
-    if (v >= t) { memFlash('الآية دي خلصت — اللي بعدها بييجي لوحده'); return; }
-    r.c[i] = v + 1;
+    var i = memAyahIdx(p, list), r = memRec(p), t = +r.t || memTgt(), rt = memRevTgt();
+    var ph = memPhase(r, i);
+    if (ph === 'done') { memFlash('الآية دي خلصت — اللي بعدها بييجي لوحده'); return; }
+    if (ph === 'mem') {
+      r.c[i] = (+r.c[i] || 0) + 1;
+      buzz(); save();
+      var nowDone = ((+r.c[i] || 0) >= t);
+      sync();
+      if (nowDone) {
+        var st0 = document.getElementById('memStage');
+        if (st0) { st0.classList.remove('pop'); void st0.offsetWidth; st0.classList.add('pop'); }
+        if (i >= 2) memFlash('خلصت آية ' + list[i - 1].n + ' — اربطها باللي قبلها');
+        else memFlash('خلصت آية ' + list[i - 1].n);
+      }
+      return;
+    }
+    /* join step: recite from the first ayah of the page up to this one */
+    r.jo[i] = 1;
     buzz(); save();
-    var justDone = (+r.c[i] >= t);
-    if (memFull(p) && !r.d) { memRecordPage(p); return; }
+    var justDone = true;
+    if (justDone && memFull(p) && !r.d) { memRecordPage(p); return; }
     sync();
     if (justDone) {
       var nxt = memNextUndoneAyah(p, i, list);
@@ -2103,9 +2135,11 @@ var MEM_S={"1":"ٱلفاتحة","2":"البقرة","3":"آل عمران","4":"
     }
 
     var rep = document.getElementById('memRep');
+    var rt = memRevTgt();
     rep.innerHTML = '<div class="mr"><span>كل آية تتكرر</span><span class="mpstep">' +
       [3, 5, 7].map(function (n) { return '<button type="button" data-memstep="' + n + '" class="' + (n === t ? 'on' : '') + '">' + n + '</button>'; }).join('') +
       '</span></div>' +
+
       '<div class="mr"><span>الصفحة خلصت</span><b style="color:' + (memFull(p) ? 'var(--ok)' : 'var(--ink2)') + '">' + memDone(p) + ' من ' + info.n + ' ' + ((info.n === 1) ? 'آية' : 'آيات') + '</b></div>' +
       '<div class="mpbar" style="margin:9px 0 2px"><i style="width:' + (info.n ? Math.round((memDone(p) / info.n) * 100) : 0) + '%' + ';background:' + (memFull(p) ? 'var(--ok)' : 'var(--brass)') + '"></i></div>';
 
@@ -2117,14 +2151,21 @@ var MEM_S={"1":"ٱلفاتحة","2":"البقرة","3":"آل عمران","4":"
     if (!list.length) {
       stage.innerHTML = '<div class="mpempty">مفيش بيانات للصفحة دي.</div>';
     } else {
-      var i = memAyahIdx(p, list), ay = list[i - 1], v = +r.c[i] || 0, dn = v >= t;
-      var C = 603.19, pc = Math.max(0, Math.min(1, t ? v / t : 0));
-      stage.innerHTML = '<button class="bcring' + (dn ? ' done' : '') + (g.ok ? '' : ' lock') + '" type="button" id="memRing" aria-label="آية ' + ay.n + '">' +
+      var i = memAyahIdx(p, list), ay = list[i - 1], v = +r.c[i] || 0;
+      var ph = memPhase(r, i);
+      var shown = (ph === 'mem') ? v : (ph === 'join' ? 0 : 1), cap = (ph === 'mem') ? t : 1;
+      var C = 603.19, pc = (ph === 'join') ? 0 : Math.max(0, Math.min(1, cap ? shown / cap : 0));
+      var firstA = list[0].n;
+      var nm = (ph === 'join') ? ('اربط ' + firstA + '–' + ay.n) : ('آية ' + ay.n);
+      var hint = (ph === 'mem') ? (ay.s + ' · حفظ')
+        : (ph === 'join' ? (ay.s + ' · اقرأ من آية ' + firstA + ' لآية ' + ay.n + ' مرة واحدة')
+        : (ay.s + ' · خلصت'));
+      stage.innerHTML = '<button class="bcring' + (ph === 'done' ? ' done' : '') + (ph === 'join' ? ' join' : '') + (g.ok ? '' : ' lock') + '" type="button" id="memRing" aria-label="' + nm + '">' +
         '<svg viewBox="0 0 220 220"><circle class="bctrack" cx="110" cy="110" r="96"/>' +
         '<circle class="bcfill" cx="110" cy="110" r="96" style="stroke-dasharray:' + C + ';stroke-dashoffset:' + (C * (1 - pc)) + '"/></svg>' +
-        '<span class="bcmid"><span class="bcname">آية ' + ay.n + '</span>' +
-        '<b class="bcnum">' + (dn ? '✓' : v) + '<span style="font-size:.55em;color:var(--ink3);font-weight:600">/' + t + '</span></b>' +
-        '<small class="bchint">' + ay.s + (g.ok ? '' : ' · مقفولة') + '</small></span></button>';
+        '<span class="bcmid"><span class="bcname">' + nm + '</span>' +
+        '<b class="bcnum">' + (ph === 'done' ? '✓' : (shown + '<span style="font-size:.55em;color:var(--ink3);font-weight:600">/' + cap + '</span>')) + '</b>' +
+        '<small class="bchint">' + hint + (g.ok ? '' : ' · مقفولة') + '</small></span></button>';
       document.getElementById('memAyahPos').textContent = i + ' من ' + list.length;
       var dc = memDone(p);
       document.getElementById('memAyahDone').innerHTML = 'خلصت <b>' + dc + '</b> من ' + list.length + ' ' + (list.length === 1 ? 'آية' : 'آيات');

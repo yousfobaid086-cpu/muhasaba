@@ -838,6 +838,30 @@ body{background:radial-gradient(120% 55% at 50% -12%,#FFFEF9 0%,#FDF8EC 42%,#FAF
 .pass{background:rgba(60,45,15,.32)}
 .cardwrap{background:rgba(250,246,236,.96)}
 
+/* ---------- month dial ---------- */
+.monav{display:flex;align-items:center;gap:8px;margin:-2px 0 10px}
+.monav .mlabel{flex:1;text-align:center;font-size:12.5px;color:var(--ink);font-weight:600}
+.monav button{font-size:11px;padding:6px 11px;border-radius:10px;border:1px solid var(--line);color:var(--ink2);background:rgba(255,255,255,.85)}
+.monav button:active{background:rgba(31,27,20,.06)}
+.modial{width:100%;max-width:326px;margin:0 auto}
+.modial svg{width:100%;height:auto;display:block;overflow:visible}
+.moDay{fill:rgba(31,27,20,.045);stroke:rgba(31,27,20,.20);stroke-width:.7}
+.moDay.fut{fill:rgba(31,27,20,.015);stroke:rgba(31,27,20,.10)}
+.moDay.today{fill:rgba(201,161,92,.10);stroke:var(--gold);stroke-width:1.5}
+.moFull{fill:rgba(201,161,92,.26);stroke:rgba(201,161,92,.85);stroke-width:1}
+.moFullTop{fill:rgba(201,161,92,.30);stroke:rgba(201,161,92,1);stroke-width:1.7}
+.moCell{fill:#C9A15C;opacity:.95}
+.moNum{font-size:9px;fill:var(--ink3);text-anchor:middle;dominant-baseline:middle;font-variant-numeric:tabular-nums}
+.moNum.today{fill:var(--gold);font-weight:700}
+.moNum.done{fill:var(--gold)}
+.molegend{margin-top:11px;font-size:10.5px;line-height:1.85;color:var(--ink3);text-align:center}
+.motable{margin-top:11px;padding-top:9px;border-top:1px solid var(--line2)}
+.morow{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:11.5px}
+.morow .mol{width:120px;flex:none;color:var(--ink2)}
+.morow .mob{flex:1;height:4px;border-radius:99px;background:rgba(31,27,20,.08);overflow:hidden}
+.morow .mob i{display:block;height:100%;background:linear-gradient(90deg,var(--brass3),var(--brass2));border-radius:99px}
+.morow .mov{width:46px;flex:none;text-align:left;color:var(--ink3);font-variant-numeric:tabular-nums}
+
 /* ---------- period summary ---------- */
 .perrow{display:flex;gap:8px;margin-bottom:9px}
 .perrow label{flex:1;font-size:11px;color:var(--ink3);display:flex;flex-direction:column;gap:4px}
@@ -1373,6 +1397,18 @@ body{background:radial-gradient(120% 55% at 50% -12%,#FFFEF9 0%,#FDF8EC 42%,#FAF
   </section>
 
   <section id="viewWeek" hidden>
+    <div class="card" id="moCard">
+      <div class="sec"><i></i><h2>دايرة الشهر</h2><span class="hint" id="moHint"></span></div>
+      <div class="monav">
+        <button type="button" data-mo="-1">السابق</button>
+        <span class="mlabel" id="moLabel"></span>
+        <button type="button" data-mo="1">التالي</button>
+      </div>
+      <div class="modial" id="moDial"></div>
+      <div class="molegend" id="moLegend"></div>
+      <div class="motable" id="moTable"></div>
+    </div>
+
     <div class="card">
       <div class="sec"><i></i><h2>الأسبوع</h2><span class="hint" id="wkTotals"></span></div>
       <div class="wk-range"><button class="wknav" type="button" data-wk="-1">السابق</button><span class="rng" id="wkRange"></span><button class="wknav" type="button" data-wk="1" id="wkNext">التالي</button></div>
@@ -1809,6 +1845,7 @@ body{background:radial-gradient(120% 55% at 50% -12%,#FFFEF9 0%,#FDF8EC 42%,#FAF
     renderKn(d);
     renderHf(d);
     renderPoints(d);
+    if (S.view === 'week') renderMonth();
     toggleSunanReward(d);
     vPaint();
     document.querySelectorAll('[data-out]').forEach(function (el) {
@@ -3269,6 +3306,99 @@ body{background:radial-gradient(120% 55% at 50% -12%,#FFFEF9 0%,#FDF8EC 42%,#FAF
     if (d.tasks && d.tasks.length) any = true;
     return any;
   }
+
+  /* ---------- month dial ---------- */
+  var MO_ITEMS = [
+    ['pray', 'الصلوات'], ['sunan', 'السنن'], ['adhkar', 'الأذكار'], ['witr', 'الوتر'], ['duha', 'الضحى'],
+    ['sal', 'الصلاة على النبي'], ['ist', 'الاستغفار'], ['quran', 'القرآن'], ['study', 'المذاكرة'], ['train', 'التمرين']
+  ];
+  var fmtMonth = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { month: 'long', year: 'numeric' });
+  function moDone(k) {
+    var d = db.days[k], st = db.settings, out = [];
+    if (!d) return [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    var pr = 0;
+    PRAYERS.forEach(function (p) { if (d.p[p[0]] && d.p[p[0]].d) pr++; });
+    out.push(pr >= 5 ? 1 : 0);
+    var sn = 0;
+    SUNNAH.forEach(function (x) { if (d.s[x[0]]) sn++; });
+    out.push(sn >= 5 ? 1 : 0);
+    out.push((d.a.morning && d.a.evening && d.a.sleep) ? 1 : 0);
+    out.push((d.w && d.w.d) ? 1 : 0);
+    out.push((d.du && d.du.d) ? 1 : 0);
+    out.push((+d.sal || 0) >= (+st.salTarget || 100) ? 1 : 0);
+    out.push((+d.ist || 0) >= (+st.istTarget || 6000) ? 1 : 0);
+    out.push((+d.q.mem || 0) >= (+st.memTarget || 1) ? 1 : 0);
+    out.push((+d.st.h || 0) >= (+st.studyTarget || 9) ? 1 : 0);
+    out.push((d.tr && (((d.tr.ex || []).length) || (d.tr.type && d.tr.type !== 'rest'))) ? 1 : 0);
+    return out;
+  }
+  function moKeyNow() { if (!S.mo) S.mo = todayKey().slice(0, 7); return S.mo; }
+  function moDaysIn(mk) { var y = +mk.slice(0, 4), m = +mk.slice(5, 7); return new Date(y, m, 0).getDate(); }
+  function renderMonth() {
+    var box = document.getElementById('moDial');
+    if (!box) return;
+    var mk = moKeyNow(), n = moDaysIn(mk), tKey = todayKey();
+    var lbl = document.getElementById('moLabel');
+    if (lbl) lbl.textContent = fmtMonth.format(parseKey(mk + '-01'));
+    var C = 170, R = 145, inner = 55, bw = (R - inner) / 10, step = 360 / n, gapDeg = 1.15;
+    var out = [], full = 0, counts = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], todayFlags = null;
+    function pt(r, a) { var rad = (a - 90) * Math.PI / 180; return [(C + r * Math.cos(rad)).toFixed(2), (C + r * Math.sin(rad)).toFixed(2)]; }
+    function sec(r0, r1, a0, a1) {
+      var p1 = pt(r1, a0), p2 = pt(r1, a1), p3 = pt(r0, a1), p4 = pt(r0, a0);
+      var large = (a1 - a0) > 180 ? 1 : 0;
+      return 'M' + p1[0] + ' ' + p1[1] + 'A' + r1 + ' ' + r1 + ' 0 ' + large + ' 1 ' + p2[0] + ' ' + p2[1] +
+        'L' + p3[0] + ' ' + p3[1] + 'A' + r0 + ' ' + r0 + ' 0 ' + large + ' 0 ' + p4[0] + ' ' + p4[1] + 'Z';
+    }
+    for (var i = 0; i < n; i++) {
+      var k = mk + '-' + pad(i + 1);
+      var flags = moDone(k), cnt = 0;
+      for (var q = 0; q < 10; q++) { if (flags[q]) { cnt++; counts[q]++; } }
+      if (k === tKey) todayFlags = flags;
+      var a0 = i * step + gapDeg / 2, a1 = (i + 1) * step - gapDeg / 2;
+      var isToday = k === tKey, isFuture = k > tKey;
+      var cls = 'moDay' + (isToday ? ' today' : '') + (isFuture ? ' fut' : '');
+      out.push('<path class="' + cls + '" d="' + sec(inner, R, a0, a1) + '"/>');
+      if (cnt >= 10) { out.push('<path class="moFull" d="' + sec(inner, R, a0, a1) + '"/>'); full++; }
+      for (var j = 0; j < 10; j++) {
+        if (!flags[j]) continue;
+        out.push('<path class="moCell" d="' + sec(R - (j + 1) * bw + 0.45, R - j * bw - 0.45, a0, a1) + '"/>');
+      }
+      if (cnt >= 10) out.push('<path class="moFullTop" d="' + sec(inner, R, a0, a1) + '"/>');
+      var np = pt(R + 13, (i + 0.5) * step);
+      out.push('<text class="moNum' + (isToday ? ' today' : '') + (cnt >= 10 ? ' done' : '') + '" x="' + np[0] + '" y="' + np[1] + '">' + (i + 1) + '</text>');
+    }
+    box.innerHTML = '<svg viewBox="-18 -18 376 376" role="img" aria-label="دايرة الشهر">' + out.join('') + '</svg>';
+    var hint = document.getElementById('moHint');
+    if (hint) hint.textContent = full ? (full + ' يوم كامل') : 'لسه مفيش يوم كامل';
+    var lg = document.getElementById('moLegend');
+    if (lg) lg.innerHTML = 'كل شق في الدايرة يوم. جواه ١٠ شرائط من برّه لجوه:<br>' +
+      MO_ITEMS.map(function (it) { return it[1]; }).join(' · ') +
+      '<br>الشريط بيتلوّن لما تخلّصه، واليوم كله بيتلوّن لما تخلّص العشرة.';
+    var tb = document.getElementById('moTable');
+    if (tb) {
+      tb.innerHTML = '<div class="morow" style="border-bottom:1px solid var(--line2);padding-bottom:7px;margin-bottom:3px">' +
+        '<span class="mol" style="color:var(--ink);font-weight:600">أيام كاملة</span>' +
+        '<span class="mob" style="visibility:hidden"></span>' +
+        '<span class="mov" style="color:var(--ink)">' + full + '/' + n + '</span></div>' +
+        MO_ITEMS.map(function (it, idx) {
+          return '<div class="morow"><span class="mol">' + esc(it[1]) + '</span>' +
+            '<span class="mob"><i style="width:' + Math.round(counts[idx] / n * 100) + '%"></i></span>' +
+            '<span class="mov">' + counts[idx] + '/' + n + '</span></div>';
+        }).join('');
+    }
+  }
+  function moStep(dir) {
+    var mk = moKeyNow(), y = +mk.slice(0, 4), m = +mk.slice(5, 7) + dir;
+    if (m < 1) { m = 12; y--; }
+    if (m > 12) { m = 1; y++; }
+    S.mo = y + '-' + pad(m);
+    buzz();
+    renderMonth();
+  }
+  document.querySelectorAll('[data-mo]').forEach(function (b) {
+    b.addEventListener('click', function () { moStep(+b.getAttribute('data-mo')); });
+  });
+
   function renderWeek() {
     var st = db.settings;
     var start = addDays(weekStart(parseKey(S.date)), S.wk * 7);
@@ -3869,7 +3999,7 @@ body{background:radial-gradient(120% 55% at 50% -12%,#FFFEF9 0%,#FDF8EC 42%,#FAF
     if (seg) seg.hidden = v !== 'today';
     document.getElementById('tabToday').setAttribute('aria-selected', v === 'today' ? 'true' : 'false');
     document.getElementById('tabWeek').setAttribute('aria-selected', v === 'week' ? 'true' : 'false');
-    if (v === 'week') renderWeek();
+    if (v === 'week') { renderMonth(); renderWeek(); }
     window.scrollTo(0, 0);
   }
   document.getElementById('daySeg').addEventListener('click', function (e) {

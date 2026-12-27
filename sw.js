@@ -1,5 +1,5 @@
 /* محاسبتي — instant open from cache, new build fetched in the background and used on the next open */
-var CACHE = 'muhasaba-v54';
+var CACHE = 'muhasaba-v55';
 var ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', function (e) {
